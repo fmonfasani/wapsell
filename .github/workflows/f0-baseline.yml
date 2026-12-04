@@ -11,6 +11,16 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/f0-baseline.yml"
+  pull_request:
+    branches:
+      - "migration/**"
+    paths:
+      - "apps/api/**"
+      - "apps/wapsell-remix/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/f0-baseline.yml"
   workflow_dispatch:
 
 permissions:
