@@ -1,7 +1,7 @@
 # Wapsell — Plan de modernización del ERP Web y Android
 
 **Versión:** 0.1  
-**Estado:** DRAFT — PENDIENTE DE APROBACIÓN DEL OWNER  
+**Estado:** APROBADO POR EL OWNER — 2026-12-04  
 **Fecha:** 2026-12-04  
 **Rama objetivo:** `migration/full-otrarondamas`  
 **Baseline importado:** `3ca0f5ab4f689a483c0f4107b13cf64ba4245149`  
@@ -199,9 +199,15 @@ Fuera de ejecución automática. Requiere autorización expresa del Owner.
 | Workflows no se ejecutan automáticamente en rama de migración | Incorporar validación segura para PR sin activar deploy |
 | La documentación contiene artefactos históricos y estados divergentes | Aplicar autoridad de Owner Rulings, SPEC aprobada y evidencia de código |
 
-## 10. Aprobaciones solicitadas al Owner
+## 10. Aprobación del Owner
 
-Aprobar o corregir estos puntos antes de iniciar fases que alteren arquitectura:
+El Owner aprobó el plan v0.1 el 2026-12-04 y autorizó la ejecución de las Fases 0 y 1 en `migration/full-otrarondamas`, manteniendo vigentes las exclusiones y gates definidos en este documento.
+
+Decisiones aprobadas: ERP Android completo mediante PWA + TWA; estabilización de Remix antes de cualquier migración mayor; offline de solo lectura; preservación de backend, contratos y schema durante el bloque inicial; `main` y producción sin cambios hasta autorización expresa de cutover.
+
+## 11. Aprobaciones solicitadas al Owner
+
+Las decisiones de alcance de Fases 0 y 1 ya fueron aprobadas. Cualquier cambio de arquitectura, contrato, schema o cutover seguirá requiriendo aprobación específica:
 
 1. **Estrategia Android:** ERP completo como PWA + TWA; conservar React Native para su alcance actual.
 2. **Evolución frontend:** estabilizar Remix y evaluar migración/upgrade con spike; no reescritura inmediata.
@@ -210,4 +216,4 @@ Aprobar o corregir estos puntos antes de iniciar fases que alteren arquitectura:
 5. **Gobierno:** trabajar en `migration/full-otrarondamas`; no tocar `main`, producción ni ejecutar cutover sin autorización específica.
 6. **Alcance:** autorizar Fases 0 y 1 después de aprobar este plan; las fases posteriores mantienen sus gates de aceptación.
 
-**Estado final del documento:** propuesta para revisión. La aprobación de este plan no equivale a aprobar cambios destructivos, migraciones de datos ni despliegues productivos.
+**Estado final del documento:** aprobado para ejecutar Fases 0 y 1. La aprobación no equivale a aprobar cambios destructivos, migraciones de datos ni despliegues productivos.
