@@ -1,0 +1,710 @@
+/*
+ * Wapsell design tokens and auth screens.
+ * Source of truth: Figma "Wapsell — TO-BE Frontend - PWA" (SJQ9kdB2bglgWweR68JB1T),
+ * frames "Wapsell · Fundamentos de marca y UI" (145:13522) and
+ * "Ingresar a Wapsell · Web / Móvil" (145:13208 / 145:13261).
+ * Token names mirror the Figma variables (action/primary → --action-primary, …).
+ */
+
+:root {
+  --action-primary: #d97757;
+  --action-secondary: #6a9bcc;
+  --text-primary: #141413;
+  --text-muted: #b0aea5;
+  --background-default: #faf9f5;
+  --surface-card: #fffefd;
+  --feedback-success: #a8db85;
+  --feedback-warning: #f5e07a;
+  --border-default: #e8e4dc;
+  --background-subtle: #f3f1ec;
+  /* DS 2.0 §2: when an anchor fails contrast, use a darker tone of the same family (OKLCH). */
+  --text-secondary: color-mix(in oklch, #77746d 82%, #141413);
+
+  --action-primary-strong: color-mix(in oklch, var(--action-primary) 70%, #141413);
+  /* Terracota 600 (OKLCH): the panel's primary button fill under white text, ≥4.5:1 (WCAG AA, tested). */
+  --action-primary-600: color-mix(in oklch, var(--action-primary) 76%, #141413);
+
+  /* DS 2.0 §2.1 semantic roles (aliases of the anchors above; components use these). */
+  --background-canvas: var(--background-default);
+  --surface-default: var(--surface-card);
+  --surface-raised: var(--surface-card);
+  --surface-sunken: var(--background-subtle);
+  --text-tertiary: var(--text-secondary);
+  /* Disabled marks and decorative lines only: below AA on purpose, never body text. */
+  --text-disabled: var(--text-muted);
+  --border-subtle: color-mix(in oklch, var(--border-default) 50%, var(--surface-card));
+  --border-strong: #77746d;
+  --border-focus: color-mix(in oklch, var(--action-secondary) 70%, #141413);
+  /* Primary action: terracota fill with ink label (5.9:1), or the strong tone with white. */
+  --on-action-primary: var(--text-primary);
+  --action-primary-hover: color-mix(in oklch, var(--action-primary) 92%, #141413);
+  --action-info-subtle: var(--tone-blue-bg);
+  --action-danger-subtle: var(--tone-red-bg);
+  --status-success-bg: var(--tone-green-bg); --status-success-fg: var(--tone-green-fg);
+  --status-warning-bg: var(--tone-yellow-bg); --status-warning-fg: var(--tone-yellow-fg);
+  --status-info-bg: var(--tone-blue-bg); --status-info-fg: var(--tone-blue-fg);
+  --status-danger-bg: var(--tone-red-bg); --status-danger-fg: var(--tone-red-fg);
+
+  /* Success as text (counts, «pagado», stock in): the green family, dark enough for AA. */
+  --status-success-strong: color-mix(in oklch, var(--tone-green-fg) 62%, #141413);
+  /* Conversation labels: categories the Business picks (8, kept as they were); ink passes AA on its tint. */
+  --label-gris-bg: #eceff1; --label-gris-ink: #37474f; --label-gris-dot: #8a959b;
+  --label-rojo-bg: #fde3e1; --label-rojo-ink: #9b1c16; --label-rojo-dot: #e0453b;
+  --label-naranja-bg: #ffe8d4; --label-naranja-ink: #8a4300; --label-naranja-dot: #f07d1b;
+  --label-amarillo-bg: #fff3c4; --label-amarillo-ink: #6b5200; --label-amarillo-dot: #e5b300;
+  --label-verde-bg: #dcf3e2; --label-verde-ink: #1b5e30; --label-verde-dot: #2f9e55;
+  --label-celeste-bg: #dcf1fa; --label-celeste-ink: #0b5470; --label-celeste-dot: #26a3d4;
+  --label-azul-bg: #dfe8fd; --label-azul-ink: #1d3f99; --label-azul-dot: #3d6be0;
+  --label-violeta-bg: #ede3fb; --label-violeta-ink: #5a2a99; --label-violeta-dot: #8a4fd8;
+  /* Semantic tints (icon containers, badges): a hint, never the only signal. */
+  --tone-blue-bg: #eaf2fb; --tone-blue-fg: #3f7fc4;
+  --tone-orange-bg: #fdf1e3; --tone-orange-fg: #e3963e;
+  --tone-green-bg: #eef7e8; --tone-green-fg: #4f9a3a;
+  --tone-red-bg: #fcebe6; --tone-red-fg: #d9573f;
+  --tone-yellow-bg: #fdf6dc; --tone-yellow-fg: #b98a12;
+
+  --space-0: 0px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+
+  --radius-small: 6px;
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-modal: 20px;
+  --radius-pill: 28px;
+  --radius-button: 999px;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* MetricCard (DSM-WAPSELL-001 §11.1): desktop size of the panel's metric cards. The narrow
+     screens (≤1280px, ≤720px) keep their own steps in panel.css. */
+  --metric-card-padding: 20px;
+  --metric-card-gap: var(--space-16);
+  --metric-card-icon-size: 48px;
+  --metric-card-label-size: 14px;
+  --metric-card-note-size: 12px;
+
+  /* IconContainer (§11.2): the tinted square behind an icon. Tones use --tone-<name>-bg/-fg. */
+  --icon-container-radius: var(--radius-control);
+  --icon-container-neutral-bg: var(--background-subtle);
+  --icon-container-neutral-fg: var(--text-primary);
+
+  /* Button (§11.3): shape and colors of the primary and secondary variants. */
+  --button-min-height: 48px;
+  --button-radius: var(--radius-button);
+  --button-font-size: 14px;
+  --button-primary-bg: var(--action-primary-600);
+  --button-primary-fg: var(--surface-card);
+  --button-secondary-bg: var(--action-info-subtle);
+  --button-secondary-border: var(--action-secondary);
+  --button-secondary-fg: var(--text-primary);
+
+  /* Badge (§11.5): state chips and pills, a soft tint with legible text. Status tones are Core. */
+  --badge-chip-font-size: 11px;
+  --badge-pill-font-size: 12px;
+  --badge-dot-size: 6px;
+  --badge-success-bg: var(--tone-green-bg);
+  --badge-success-fg: color-mix(in oklch, var(--tone-green-fg) 70%, var(--text-primary));
+  --badge-warning-bg: var(--tone-yellow-bg);
+  --badge-warning-fg: color-mix(in oklch, var(--tone-yellow-fg) 70%, var(--text-primary));
+  --badge-info-bg: var(--tone-blue-bg);
+  --badge-info-fg: color-mix(in oklch, var(--tone-blue-fg) 70%, var(--text-primary));
+  --badge-danger-bg: var(--tone-red-bg);
+  --badge-danger-fg: color-mix(in oklch, var(--tone-red-fg) 70%, var(--text-primary));
+  --badge-muted-bg: var(--background-subtle);
+  --badge-muted-fg: var(--text-secondary);
+
+  /* Tabs (§11.4): the panel section tabs. Links with aria-current, not an ARIA tablist. */
+  --tabs-padding-y: 12px;
+  --tabs-padding-x: 16px;
+  --tabs-font-size: 14px;
+  --tabs-indicator-width: 3px;
+  --tabs-indicator: var(--action-primary);
+  --tabs-active-bg: var(--surface-card);
+}
+
+/* ---------------------------------------------------------------- Logo */
+
+.ws-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-12);
+  color: inherit;
+  text-decoration: none;
+}
+.ws-logo__mark {
+  position: relative;
+  flex-shrink: 0;
+  width: 39px;
+  height: 39px;
+  overflow: hidden;
+}
+.ws-logo__square {
+  position: absolute;
+  top: 0;
+  left: -3.48px;
+  width: 38.709px;
+  height: 38.709px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ws-logo__square > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 3px;
+  transform: rotate(17deg);
+}
+.ws-logo__square > span > b {
+  display: block;
+  transform: rotate(-17deg);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: normal;
+}
+.ws-logo__period {
+  position: absolute;
+  top: 24.8px;
+  left: 25.73px;
+  width: 8px;
+  height: 8px;
+  display: block;
+}
+.ws-logo__word {
+  font-family: var(--font-sans);
+  font-size: 24.18px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: normal;
+  white-space: nowrap;
+}
+.ws-logo--light .ws-logo__square > span { background: var(--background-default); }
+.ws-logo--light .ws-logo__square b { color: var(--text-primary); }
+.ws-logo--light .ws-logo__word { color: var(--background-default); }
+.ws-logo--dark .ws-logo__square > span { background: var(--text-primary); }
+.ws-logo--dark .ws-logo__square b { color: var(--background-default); }
+.ws-logo--dark .ws-logo__word { color: var(--text-primary); }
+
+/* ------------------------------------------------------- Auth layout */
+
+.ws-auth {
+  display: flex;
+  min-height: 100vh;
+  background: var(--background-default);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+.ws-auth a { color: inherit; }
+
+.ws-auth__brand {
+  display: none;
+}
+
+.ws-auth__main {
+  flex: 1 0 0;
+  min-width: 1px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  padding: var(--space-32) var(--space-24) var(--space-24);
+}
+
+.ws-auth__mobile-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-32);
+  width: 100%;
+}
+.ws-auth__back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  font-size: 12px;
+  text-decoration: none;
+}
+.ws-auth__back img { width: 16px; height: 16px; display: block; }
+
+.ws-auth__utility { display: none; }
+
+.ws-auth__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  width: 100%;
+}
+
+.ws-auth__footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding-top: var(--space-16);
+  text-align: center;
+}
+.ws-auth__help {
+  font-size: 12px;
+  line-height: normal;
+  text-decoration: none;
+}
+.ws-auth__legal {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+/* Web (frame 1440 × 960): dark brand panel 616px + centered 400px form. */
+@media (min-width: 1024px) {
+  .ws-auth { align-items: stretch; }
+  .ws-auth__brand {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex-shrink: 0;
+    width: min(616px, 43vw);
+    padding: 64px;
+    overflow: hidden;
+    background: var(--text-primary);
+    color: var(--background-default);
+  }
+  .ws-auth__main {
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+    padding: 40px 64px;
+  }
+  .ws-auth__mobile-header { display: none; }
+  .ws-auth__utility {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 12px;
+    line-height: normal;
+  }
+  .ws-auth__utility a { text-decoration: none; white-space: nowrap; }
+  .ws-auth__content { width: 400px; }
+  .ws-auth__footer { width: 400px; padding-top: 0; }
+  .ws-auth__footer .ws-auth__help { display: none; }
+  .ws-auth__legal { font-size: 11px; }
+}
+
+/* ---------------------------------------------------- Brand panel */
+
+.ws-brand-story {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-32);
+  width: 100%;
+}
+.ws-brand-story__eyebrow {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 1px;
+  line-height: normal;
+}
+.ws-brand-story__title {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 700;
+  letter-spacing: -3px;
+  line-height: 1.04;
+}
+.ws-brand-story__lead {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.ws-brand-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  width: 100%;
+}
+.ws-brand-chat__bubble {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 330px;
+  max-width: 100%;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.ws-brand-chat__bubble img { width: 20px; height: 20px; display: block; flex-shrink: 0; }
+.ws-brand-chat__bubble--customer { background: var(--background-default); line-height: normal; }
+.ws-brand-chat__bubble--team {
+  align-self: flex-end;
+  background: var(--action-primary);
+  line-height: 1.5;
+}
+.ws-brand-footer {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 11px;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------- Form parts */
+
+.ws-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  width: 100%;
+}
+.ws-intro__eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  line-height: normal;
+}
+.ws-intro__title {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -1.8px;
+  line-height: 1.08;
+}
+.ws-intro__lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+@media (min-width: 1024px) {
+  .ws-intro__title { font-size: 42px; letter-spacing: -2px; }
+}
+
+.ws-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+.ws-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 100%;
+}
+.ws-field__label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: normal;
+}
+.ws-field__control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 48px;
+  padding: var(--space-12);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+}
+.ws-field__control:focus-within {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 3px rgba(217, 119, 87, 0.25);
+}
+.ws-field__control input {
+  flex: 1 0 0;
+  min-width: 1px;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: normal;
+}
+.ws-field__control input::placeholder { color: var(--text-secondary); }
+.ws-field__toggle {
+  display: flex;
+  flex-shrink: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+.ws-field__toggle img { width: 20px; height: 20px; display: block; }
+
+.ws-preferences {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 12px;
+  line-height: normal;
+}
+.ws-checkbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  cursor: pointer;
+}
+.ws-checkbox input {
+  position: absolute;
+  opacity: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.ws-checkbox__control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--text-primary);
+  border-radius: 4px;
+  background: var(--surface-card);
+}
+.ws-checkbox__control img { width: 12px; height: 12px; display: none; }
+.ws-checkbox input:checked + .ws-checkbox__control { background: var(--text-primary); }
+.ws-checkbox input:checked + .ws-checkbox__control img { display: block; }
+.ws-checkbox input:focus-visible + .ws-checkbox__control { box-shadow: 0 0 0 3px rgba(217, 119, 87, 0.35); }
+.ws-link { text-decoration: underline; text-underline-position: from-font; white-space: nowrap; }
+
+.ws-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-12);
+  width: 100%;
+  min-height: var(--button-min-height);
+  padding: 14px var(--space-24);
+  border-radius: var(--button-radius);
+  font-family: var(--font-sans);
+  font-size: var(--button-font-size);
+  font-weight: 600;
+  line-height: normal;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ws-button img { width: 16px; height: 16px; display: block; }
+.ws-button--primary {
+  border: 1px solid var(--button-primary-bg);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-fg);
+}
+.ws-button--primary:hover { filter: brightness(0.96); }
+.ws-button:disabled { cursor: progress; opacity: 0.7; }
+
+.ws-switch-account {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+.ws-switch-account a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-skip-ink: none;
+  text-underline-position: from-font;
+}
+
+/* Not in Figma: server-side error message, styled with the brand tokens. */
+.ws-alert {
+  margin: 0;
+  padding: var(--space-12);
+  border: 1px solid var(--action-primary);
+  border-radius: var(--radius-control);
+  background: var(--surface-card);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ws-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------- Password recovery flow */
+/* Figma 145:13327 (Recuperar), 145:13404 (Revisa tu correo), 145:13477 (Éxito). */
+
+.ws-state-symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-modal);
+}
+.ws-state-symbol img { width: 28px; height: 28px; display: block; }
+.ws-state-symbol--secondary { background: var(--action-secondary); }
+.ws-state-symbol--success { background: var(--feedback-success); }
+
+.ws-form--relaxed { gap: var(--space-24); }
+
+.ws-field__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ws-return {
+  display: block;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: normal;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-position: from-font;
+}
+
+.ws-delivery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 100%;
+  padding: 20px;
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius-card);
+  background: var(--surface-card);
+}
+.ws-delivery__label { margin: 0; font-size: 11px; line-height: normal; }
+.ws-delivery__email {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: normal;
+  overflow-wrap: anywhere;
+}
+.ws-delivery__hint { margin: 0; font-size: 12px; line-height: 1.6; }
+
+.ws-button--secondary {
+  /* Soft blue fill with the blue as its edge (Owner, 2026-12-03); both from the registry. */
+  border: 1px solid var(--button-secondary-border);
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-fg);
+}
+.ws-button--secondary:hover { filter: brightness(0.96); }
+
+.ws-change-email {
+  margin: 0;
+  width: 100%;
+  font-size: 13px;
+  line-height: normal;
+  text-align: center;
+}
+.ws-change-email a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-skip-ink: none;
+  text-underline-position: from-font;
+}
+
+.ws-success-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  padding: var(--space-16);
+  border-radius: var(--radius-card);
+  background: var(--feedback-success);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ws-success-note img { width: 20px; height: 20px; display: block; flex-shrink: 0; }
+
+.ws-security {
+  margin: 0;
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* Not in Figma: short confirmation shown after "Reenviar enlace". */
+.ws-notice {
+  margin: 0;
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* ------------------------------------------- Verificación en dos pasos (OR-B4-044) */
+
+.ws-mfa-steps { margin: 0 0 var(--space-16, 16px); padding-left: 20px; display: grid; gap: 12px; font-size: 14px; line-height: 1.5; color: var(--text-primary); }
+.ws-mfa-qr { display: block; width: 200px; max-width: 100%; margin: 12px 0 8px; padding: 8px; background: #fff; border-radius: 12px; border: 1px solid rgba(176, 174, 165, 0.45); }
+.ws-mfa-qr { height: auto; box-sizing: border-box; }
+.ws-mfa-key { display: block; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--background-default); border: 1px solid rgba(176, 174, 165, 0.45); font-size: 14px; letter-spacing: 1px; overflow-wrap: anywhere; }
+.ws-mfa-codes ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0 0 16px; padding: 16px 16px 16px 36px; border-radius: 12px; background: var(--background-default); border: 1px solid rgba(176, 174, 165, 0.45); }
+.ws-mfa-codes code { font-size: 15px; letter-spacing: 1px; }
+.ws-mfa-codes__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+
+.ws-or { margin: 16px 0 12px; text-align: center; font-size: 13px; color: var(--text-secondary, #77736d); }
+
+/* ------------------------------------------------------- Legal pages */
+
+.ws-legal { min-height: 100vh; background: var(--background-default); color: var(--text-primary); font-family: var(--font-sans); }
+.ws-legal__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 760px; margin: 0 auto; padding: 20px 16px; }
+.ws-legal__brand { font-size: 22px; font-weight: 700; letter-spacing: -1px; color: var(--text-primary); text-decoration: none; }
+.ws-legal__brand span { color: var(--action-primary); }
+.ws-legal__head nav { display: flex; gap: 16px; font-size: 14px; }
+.ws-legal__head nav a { color: var(--text-primary); }
+.ws-legal__body { max-width: 760px; margin: 0 auto; padding: 8px 16px 64px; font-size: 15px; line-height: 1.65; }
+.ws-legal__body h1 { font-size: 30px; line-height: 1.2; margin: 8px 0 4px; }
+.ws-legal__body h2 { font-size: 18px; margin: 28px 0 8px; }
+.ws-legal__body ul { padding-left: 20px; }
+.ws-legal__body li { margin-bottom: 6px; }
+.ws-legal__body a { color: inherit; }
+.ws-legal__updated { color: #77736d; font-size: 13px; margin: 0 0 20px; }
+
+/* ADR-IDN-008 — «Vendé en Wapsell» and the entry card */
+.ws-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); width: 100%; }
+@media (max-width: 420px) { .ws-row { grid-template-columns: 1fr; } }
+.ws-steps { display: flex; gap: 6px; width: 100%; margin-bottom: 4px; }
+.ws-steps__bar { flex: 1; height: 4px; border-radius: 2px; background: var(--text-muted); opacity: .45; }
+.ws-steps__bar--on { background: var(--brand-accent, #d97757); opacity: 1; }
+.ws-field__control select { flex: 1 0 0; min-width: 1px; border: 0; outline: 0; padding: 0; background: transparent; color: var(--text-primary); font-family: var(--font-sans); font-size: 14px; }
+.ws-field__hint { font-size: 12px; color: var(--text-secondary, #77736d); }
+
+/* ADR-IDN-008 — buyer sign-up and home */
+.ws-sell-link { margin-top: 28px; text-align: center; font-size: 12px; color: var(--text-secondary, #77736d); }
+.ws-sell-link a { color: var(--text-primary); font-weight: 600; }
+.ws-businesses { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.ws-business { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--text-muted); border-radius: var(--radius-control); background: var(--surface-card); color: var(--text-primary); text-decoration: none; }
+.ws-business:hover { border-color: var(--text-primary); }
+.ws-business span { font-size: 12px; color: var(--text-secondary, #77736d); }
+.ws-link-button { border: 0; padding: 0; background: none; color: var(--text-primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* ------------------------------------------------------------ Login por rol: «¿Cómo querés entrar?» */
+.ws-entrar { display: grid; gap: 16px; width: 100%; max-width: 460px; }
+.ws-entrar h1 { margin: 0 0 4px; font-size: 26px; line-height: 1.2; letter-spacing: -0.01em; }
+.ws-entrar__card { display: grid; grid-template-columns: auto 1fr; gap: 14px; padding: 18px; border: 1px solid #e8e4dc; border-radius: 16px; background: #fff; }
+.ws-entrar__card h2 { margin: 0; font-size: 17px; }
+.ws-entrar__card p { margin: 4px 0 12px; color: #615c55; font-size: 14px; line-height: 1.45; }
+.ws-entrar__card form { display: grid; gap: 8px; justify-items: start; }
+.ws-entrar__icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: #f1eee8; color: #211f1b; }
+.ws-entrar__icon--cliente { background: #d97757; color: #fff; }
+.ws-entrar__confirm { display: grid; gap: 10px; }
+.ws-entrar__confirm .ws-meta, .ws-entrar small.ws-meta { color: #77736d; font-size: 13px; }
+.ws-entrar__row { display: flex !important; flex-wrap: wrap; gap: 8px; width: 100%; }
+.ws-entrar__row input { flex: 1; min-width: 180px; padding: 10px 12px; border: 1px solid #e2ded6; border-radius: 10px; font: inherit; }
+.ws-entrar .ws-button { width: auto; }
+.ws-entrar .ws-link { padding: 0; border: 0; background: none; color: #615c55; font: inherit; font-size: 13px; cursor: pointer; }
+.ws-entrar .ws-notice { margin: 0; padding: 10px 12px; border-radius: 10px; background: #e6f4ea; color: #1b5e30; font-size: 13px; }
+.ws-entrar__foot { justify-self: center; }
+.ws-entrar .ws-button--outline { border: 1px solid #211f1b; background: transparent; color: #211f1b; }

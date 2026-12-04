@@ -1,0 +1,156 @@
+import * as net from 'node:net';
+import type { PrismaService } from '../../../src/prisma/prisma.service';
+
+/** Resolves once something listens on the local port (the spawned API). */
+export const waitPort = (port: number, attempts = 60) =>
+  new Promise<void>((resolve, reject) => {
+    const probe = (remaining: number) => {
+      const socket = net.connect(port, '127.0.0.1');
+      socket.on('connect', () => {
+        socket.end();
+        resolve();
+      });
+      socket.on('error', () => {
+        if (remaining <= 0) reject(new Error(`puerto ${port} sin respuesta`));
+        else setTimeout(() => probe(remaining - 1), 1000);
+      });
+    };
+    probe(attempts);
+  });
+
+/**
+ * One sellable product (full hierarchy + a lot of 5 units) in the given company, published in its
+ * store: since OR-B4-046 the store lists and sells only the Catálogo.
+ */
+export async function createStoreProduct(
+  prisma: PrismaService,
+  companyId: string,
+  label: string,
+  tag: string,
+  suffix: number,
+) {
+  const family = await prisma.familia.create({
+    data: { empresaId: companyId, nombre: `${label} Fam ${tag} ${suffix}`, prefijo: `F${tag}` },
+    select: { id: true },
+  });
+  const subfamily = await prisma.subfamilia.create({
+    data: {
+      empresaId: companyId,
+      familiaId: family.id,
+      nombre: `${label} Sub ${tag} ${suffix}`,
+      prefijo: `S${tag}`,
+    },
+    select: { id: true },
+  });
+  const type = await prisma.tipo.create({
+    data: {
+      empresaId: companyId,
+      subfamiliaId: subfamily.id,
+      nombre: `${label} Tipo ${tag} ${suffix}`,
+      prefijo: `T${tag}`,
+    },
+    select: { id: true },
+  });
+  const subtype = await prisma.subtipo.create({
+    data: {
+      empresaId: companyId,
+      tipoId: type.id,
+      nombre: `${label} Subtipo ${tag} ${suffix}`,
+      prefijo: `U${tag}`,
+    },
+    select: { id: true },
+  });
+  const product = await prisma.producto.create({
+    data: {
+      empresaId: companyId,
+      nombre: `${label} Product ${tag} ${suffix}`,
+      codigoInterno: `${label.replace(/\W/g, '')}-${tag}-${suffix}`,
+      familiaId: family.id,
+      subfamiliaId: subfamily.id,
+      tipoId: type.id,
+      subtipoId: subtype.id,
+      unidadBase: 'UNIDAD',
+      costo: 1,
+      precioMinorista: 10,
+      activo: true,
+      publicado: true,
+    },
+    select: { id: true, nombre: true },
+  });
+  await prisma.lote.create({
+    data: {
+      empresaId: companyId,
+      productoId: product.id,
+      numeroLote: `L-${tag}-${suffix}`,
+      vencimiento: new Date('2099-01-01'),
+      cantidad: 5,
+    },
+  });
+  return product;
+}
+
+/** Removes everything the store suites create in these companies, then the companies. */
+/**
+ * Conversations of the test Businesses: placing or changing an order posts a notice in the
+ * customer's chat (OR-B4-037), so any suite that orders leaves messaging rows behind.
+ */
+export async function deleteMessagingOf(prisma: PrismaService, companies: string[]) {
+  const scope = { where: { businessId: { in: companies } } };
+  // E4/E6a: stars, read positions, each person's inbox and customer labels go first.
+  await prisma.messageStar.deleteMany(scope);
+  await prisma.conversationReadState.deleteMany(scope);
+  await prisma.conversationPreference.deleteMany(scope);
+  await prisma.customerLabelAssignment.deleteMany(scope);
+  await prisma.customerLabel.deleteMany(scope);
+  await prisma.reaction.deleteMany(scope);
+  await prisma.attachment.deleteMany(scope);
+  await prisma.messageReadReceipt.deleteMany(scope);
+  await prisma.messagingReadPreference.deleteMany(scope);
+  await prisma.message.deleteMany(scope);
+  await prisma.conversationAssociation.deleteMany(scope);
+  await prisma.conversationParticipant.deleteMany(scope);
+  await prisma.conversation.deleteMany(scope);
+}
+
+/**
+ * OR-B4-056: a delivered order became a Sale that points at it (and its audit rows and payments at
+ * the Sale), so those Sales go before the orders.
+ */
+export async function deleteOrderSales(prisma: PrismaService, companies: string[]) {
+  const sales = await prisma.venta.findMany({
+    where: { empresaId: { in: companies }, pedidoId: { not: null } },
+    select: { id: true },
+  });
+  const ids = sales.map((sale) => sale.id);
+  if (ids.length === 0) return;
+  await prisma.auditLog.deleteMany({ where: { ventaId: { in: ids } } });
+  await prisma.pago.deleteMany({ where: { ventaId: { in: ids } } });
+  await prisma.ventaItem.deleteMany({ where: { ventaId: { in: ids } } });
+  await prisma.venta.deleteMany({ where: { id: { in: ids } } });
+}
+
+export async function deleteStoreCompanies(prisma: PrismaService, companies: string[]) {
+  const scope = { where: { empresaId: { in: companies } } };
+  await deleteMessagingOf(prisma, companies);
+  await deleteOrderSales(prisma, companies);
+  // OR-B4-055: payments and checkouts point at the orders they paid.
+  await prisma.reembolsoPedido.deleteMany(scope);
+  await prisma.pago.deleteMany(scope);
+  await prisma.checkoutPedido.deleteMany(scope);
+  await prisma.pedidoItem.deleteMany({ where: { Pedido: { empresaId: { in: companies } } } });
+  // Fase 5: couriers' positions and payouts point at the orders and the courier.
+  await prisma.posicionRepartidor.deleteMany(scope);
+  await prisma.pedido.deleteMany(scope);
+  await prisma.pagoRepartidor.deleteMany(scope);
+  await prisma.cliente.deleteMany(scope);
+  await prisma.movimientoStock.deleteMany(scope);
+  await prisma.lote.deleteMany(scope);
+  // Product photos restrict deleting their product (ADR-DAT-020).
+  await prisma.productoFoto.deleteMany(scope);
+  await prisma.producto.deleteMany(scope);
+  await prisma.subtipo.deleteMany(scope);
+  await prisma.tipo.deleteMany(scope);
+  await prisma.subfamilia.deleteMany(scope);
+  await prisma.familia.deleteMany(scope);
+  await prisma.empresa.deleteMany({ where: { id: { in: companies } } });
+}

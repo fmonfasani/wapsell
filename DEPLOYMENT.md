@@ -1,404 +1,510 @@
-# Deployment Guide — Wapsell
+# Wapsell Deployment Guide
 
-Complete guide for deploying Wapsell to production.
+## Table of Contents
+- [Prerequisites](#prerequisites)
+- [Local Development](#local-development)
+- [Testing](#testing)
+- [Building](#building)
+- [VPS Deployment](#vps-deployment)
+- [Monitoring](#monitoring)
+- [Troubleshooting](#troubleshooting)
+- [Rollback](#rollback)
 
 ## Prerequisites
 
-- Git access to repository
-- SSH access to VPS (root@89.167.96.239)
-- GitHub account with write access
-- Docker installed on VPS
+### Local Development
+- Node.js 20+
+- npm 10+
+- Docker (for containerized deployment)
+- Docker Compose (for multi-service setup)
 
-## Deployment Strategies
+### VPS Deployment
+- Ubuntu 20.04+ or equivalent Linux distribution
+- Node.js 20+ installed on VPS
+- PM2 for process management
+- Nginx for reverse proxy
+- PostgreSQL 15+ (if not containerized)
+- Redis (optional, for caching)
+- SSL/TLS certificate (for HTTPS)
 
-### Strategy 1: Automatic (Recommended)
+## Local Development
 
-Every push to `main` automatically deploys via GitHub Actions.
-
-**Setup (One-time)**
-
-1. **Configure GitHub Secrets**
-
-   Go to: Settings → Secrets and variables → Actions
-
-   Add:
-   - `VPS_HOST`: `89.167.96.239`
-   - `VPS_USER`: `root`
-   - `VPS_SSH_KEY`: Your SSH private key (from `~/.ssh/id_ed25519`)
-
-2. **Test the workflow**
-
-   ```bash
-   git push origin main
-   ```
-
-   Watch workflow: Actions tab on GitHub
-
-**How it works**
-
-```
-git push main
-  ↓
-GitHub Actions triggers
-  ↓
-SSH to VPS as root
-  ↓
-cd /opt/wapsell && git pull
-  ↓
-docker compose down (stop old containers)
-  ↓
-docker compose build (rebuild images)
-  ↓
-docker compose up -d (start services)
-  ↓
-Health check: curl http://localhost:3010/es
-  ↓
-✅ Deployed!
-```
-
-### Strategy 2: Manual Deploy (Backup)
-
-If GitHub Actions is having issues, deploy manually.
-
-**One-time SSH Setup**
-
+### Setup
 ```bash
-# From your laptop
-ssh-keygen -t ed25519 -f ~/.ssh/deploy_key
-# Press enter 2x for no passphrase
+# Install dependencies
+npm install
 
-# Copy public key to VPS
-ssh-copy-id -i ~/.ssh/deploy_key.pub root@89.167.96.239
+# Create environment file
+cp .env.example .env.local
+
+# Configure database URL (for E2E tests)
+export DATABASE_URL="postgresql://user:password@localhost:5432/wapsell_dev"
+
+# Start development server
+npm run dev
 ```
 
-**Deploy Command**
+The application will be available at `http://localhost:3000`
 
+### Development Scripts
 ```bash
-cd wapsell
-./scripts/deploy.sh main root 89.167.96.239
+# Start dev server with hot reload
+npm run dev
+
+# Type check
+npm run typecheck
+
+# Lint code
+npm run lint
+
+# Format code with Prettier
+npx prettier --write .
+
+# Build for production
+npm run build
+
+# Start production server
+npm run start
 ```
 
-**Manual Alternative (if script not available)**
+## Testing
 
+### Unit Tests
 ```bash
-ssh root@89.167.96.239 "
-  cd /opt/wapsell && \
-  git fetch origin && \
-  git pull origin main && \
-  docker compose down && \
-  docker compose build && \
-  docker compose up -d && \
-  sleep 15 && \
-  curl -sf http://localhost:3010/es && echo '✅ Deployed!'
-"
+# Run unit tests
+npm test
+
+# Run tests in watch mode
+npm test -- --watch
+
+# Run tests with coverage
+npm test -- --coverage
 ```
 
-## VPS Setup (Initial)
-
-### 1. SSH to VPS
-
+### E2E Tests
 ```bash
-ssh root@89.167.96.239
+# Install Playwright browsers (first time)
+npx playwright install
+
+# Run all E2E tests
+npm run test:e2e
+
+# Run E2E tests with UI
+npm run test:e2e:ui
+
+# Run E2E tests in debug mode
+npm run test:e2e:debug
+
+# Run E2E tests for specific browser
+npx playwright test --project=chromium
+npx playwright test --project=firefox
+npx playwright test --project=webkit
 ```
 
-### 2. Clone Repository
-
+### Test Coverage
 ```bash
-cd /opt
-git clone https://github.com/fmonfasani/wapsell.git
-cd wapsell
+# Generate coverage report
+npm test -- --coverage
+
+# View coverage in browser
+open coverage/index.html
 ```
 
-### 3. Configure Environment
+## Building
 
+### Production Build
 ```bash
-# Create .env if needed (defaults are fine for local development)
-cat > .env << EOF
-NEXT_PUBLIC_API_URL=http://localhost:8000
+# Clean previous build
+rm -rf build/
+
+# Build Remix application
+npm run build
+
+# Verify build
+ls -la build/
+
+# Test production build locally
+npm run start
+```
+
+### Docker Build
+```bash
+# Build Docker image
+docker build -t wapsell-remix:latest .
+
+# Tag for registry
+docker tag wapsell-remix:latest ghcr.io/yourusername/wapsell-remix:latest
+
+# Push to registry
+docker push ghcr.io/yourusername/wapsell-remix:latest
+```
+
+## VPS Deployment
+
+### Prerequisites on VPS
+```bash
+# Update system
+sudo apt-get update && sudo apt-get upgrade -y
+
+# Install Node.js 20
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# Install PM2 globally
+sudo npm install -g pm2
+
+# Install Nginx
+sudo apt-get install -y nginx
+
+# Install PostgreSQL (if not using managed service)
+sudo apt-get install -y postgresql postgresql-contrib
+```
+
+### Initial VPS Setup
+```bash
+# SSH into VPS
+ssh root@YOUR_VPS_IP
+
+# Create application directory
+mkdir -p /opt/wapsell
+cd /opt/wapsell
+
+# Clone repository
+git clone https://github.com/yourusername/wapsell.git .
+
+# Install dependencies
+npm ci --production
+
+# Create .env file
+cat > .env << 'EOF'
+NODE_ENV=production
+PORT=3000
+VITE_API_URL=https://api.wapsell.com
+DATABASE_URL=postgresql://user:password@localhost:5432/wapsell
+REDIS_URL=redis://localhost:6379
+JWT_SECRET=your_secret_key_here
+SESSION_SECRET=your_session_secret_here
 EOF
+
+# Build application
+npm run build
+
+# Start with PM2
+pm2 start npm --name wapsell-remix -- run start
+
+# Enable startup on reboot
+pm2 startup
+pm2 save
 ```
 
-### 4. Start Services
+### Nginx Configuration
+Create `/etc/nginx/sites-available/wapsell`:
 
-```bash
-docker compose up -d
+```nginx
+upstream wapsell_remix {
+    server 127.0.0.1:3000;
+}
+
+server {
+    listen 80;
+    server_name wapsell.com www.wapsell.com;
+
+    # Redirect HTTP to HTTPS
+    return 301 https://$server_name$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name wapsell.com www.wapsell.com;
+
+    # SSL certificates (use Let's Encrypt)
+    ssl_certificate /etc/letsencrypt/live/wapsell.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/wapsell.com/privkey.pem;
+
+    # SSL security headers
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+    ssl_prefer_server_ciphers on;
+
+    # Security headers
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+
+    # Proxy configuration
+    location / {
+        proxy_pass http://wapsell_remix;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    # WebSocket support
+    location /socket.io {
+        proxy_pass http://wapsell_remix/socket.io;
+        proxy_http_version 1.1;
+        proxy_buffering off;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "Upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # Static assets with caching
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # Gzip compression
+    gzip on;
+    gzip_types text/plain text/css text/javascript application/json application/javascript;
+    gzip_min_length 1000;
+}
 ```
 
-### 5. Verify Deployment
-
+Enable the site:
 ```bash
-# Check containers
-docker compose ps
+sudo ln -s /etc/nginx/sites-available/wapsell /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl restart nginx
+```
 
-# Check logs
-docker compose logs app
-docker compose logs api
-
-# Health check
-curl http://localhost:3010/es
-curl http://localhost:8000/health
+### SSL Certificate (Let's Encrypt)
+```bash
+sudo apt-get install -y certbot python3-certbot-nginx
+sudo certbot certonly --nginx -d wapsell.com -d www.wapsell.com
+sudo certbot renew --dry-run  # Test renewal
 ```
 
 ## Monitoring
 
-### Check Service Status
-
+### View Application Logs
 ```bash
-ssh root@89.167.96.239 "cd /opt/wapsell && docker compose ps"
+# Real-time logs
+pm2 logs wapsell-remix
+
+# View last 100 lines
+pm2 logs wapsell-remix --lines 100
+
+# Show logs for all processes
+pm2 logs
 ```
 
-### View Logs
-
-**Frontend logs:**
+### Monitor Processes
 ```bash
-ssh root@89.167.96.239 "cd /opt/wapsell && docker compose logs app --tail 50"
+# Interactive monitor
+pm2 monit
+
+# Show process info
+pm2 info wapsell-remix
+
+# List all processes
+pm2 list
 ```
 
-**Backend logs:**
+### Health Check
 ```bash
-ssh root@89.167.96.239 "cd /opt/wapsell && docker compose logs api --tail 50"
+# Check application health
+curl https://wapsell.com/api/health
+
+# Expected response:
+# {"status":"ok","timestamp":"2024-10-27T12:00:00Z","uptime":12345}
 ```
 
-### Restart Services
-
+### System Monitoring
 ```bash
-ssh root@89.167.96.239 "cd /opt/wapsell && docker compose restart"
-```
+# Check server resources
+htop
 
-### Database Access
+# Check disk usage
+df -h
 
-```bash
-# SSH to VPS
-ssh root@89.167.96.239
+# Check memory usage
+free -h
 
-# Enter API container
-docker exec -it wapsell-api bash
-
-# Query database
-sqlite3 wapsell.db "SELECT * FROM users;"
+# Check network connections
+netstat -tuln
 ```
 
 ## Troubleshooting
 
-### "Connection refused" on deployment
-
-**Issue:** Health check fails after deploy
-
-**Solution:**
+### Application won't start
 ```bash
-# Wait longer for services to start
-ssh root@89.167.96.239 "cd /opt/wapsell && sleep 30 && docker compose logs"
+# Check PM2 logs
+pm2 logs wapsell-remix --err
 
-# Or check port conflicts
-ssh root@89.167.96.239 "netstat -tulpn | grep LISTEN"
+# Check if port 3000 is in use
+lsof -i :3000
+
+# Kill any existing process
+pkill -f "node"
+
+# Restart application
+pm2 restart wapsell-remix
 ```
 
-### "Permission denied" on SSH
-
-**Issue:** Can't SSH to VPS
-
-**Solution:**
+### High memory usage
 ```bash
-# Check SSH key permissions
-ls -la ~/.ssh/id_ed25519
-chmod 600 ~/.ssh/id_ed25519
+# Restart PM2 process
+pm2 restart wapsell-remix
 
-# Test connection
-ssh -v root@89.167.96.239
+# Enable clustering mode (if available)
+pm2 delete wapsell-remix
+pm2 start npm --name wapsell-remix --instances 4 -- run start
+pm2 save
 ```
 
-### Docker image build fails
-
-**Issue:** `docker compose build` fails
-
-**Solution:**
+### Database connection issues
 ```bash
-# Check Docker status
-ssh root@89.167.96.239 "systemctl status docker"
+# Check database connectivity
+psql postgresql://user:password@localhost:5432/wapsell -c "SELECT 1"
 
-# Restart Docker
-ssh root@89.167.96.239 "systemctl restart docker"
+# Check environment variables
+printenv | grep DATABASE_URL
 
-# Clean up old images
-ssh root@89.167.96.239 "docker system prune -a"
+# Restart application
+pm2 restart wapsell-remix
 ```
 
-### Database corruption
-
-**Issue:** SQLite database is locked or corrupted
-
-**Solution:**
+### Nginx issues
 ```bash
-# Backup database
-ssh root@89.167.96.239 "cd /opt/wapsell/services/api && cp wapsell.db wapsell.db.backup"
+# Test configuration
+sudo nginx -t
 
-# Delete database (it will be recreated)
-ssh root@89.167.96.239 "cd /opt/wapsell/services/api && rm wapsell.db"
+# Check error logs
+sudo tail -f /var/log/nginx/error.log
 
-# Restart API
-ssh root@89.167.96.239 "cd /opt/wapsell && docker compose restart api"
+# Restart Nginx
+sudo systemctl restart nginx
 ```
 
 ## Rollback
 
-### If deployment breaks production
-
-**Quick rollback to previous commit:**
-
-```bash
-ssh root@89.167.96.239 "
-  cd /opt/wapsell && \
-  git log --oneline | head -10  # See recent commits
-  git reset --hard HEAD~1       # Go back one commit
-  docker compose down && \
-  docker compose build && \
-  docker compose up -d
-"
-```
-
-**Or redeploy known-good version:**
+### Quick Rollback
+If deployment fails or causes issues:
 
 ```bash
-ssh root@89.167.96.239 "
-  cd /opt/wapsell && \
-  git checkout <commit-hash> && \
-  docker compose down && \
-  docker compose build && \
-  docker compose up -d
-"
+cd /opt/wapsell
+
+# Check previous commits
+git log --oneline -5
+
+# Checkout previous version
+git checkout HEAD~1
+
+# Rebuild and restart
+npm run build
+pm2 restart wapsell-remix
 ```
 
-## DNS & SSL (Nginx)
+### Full Rollback
+```bash
+# Stop application
+pm2 stop wapsell-remix
 
-Currently proxied through VPS nginx.
+# Revert to known-good state
+git reset --hard origin/stable
 
-**Frontend:**
-```nginx
-server {
-    listen 443 ssl;
-    server_name wapsell.com;
-    ssl_certificate /etc/ssl/certs/wapsell.com.crt;
-    ssl_certificate_key /etc/ssl/private/wapsell.com.key;
-    
-    location / {
-        proxy_pass http://localhost:3010;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
+# Clean dependencies
+rm -rf node_modules package-lock.json
+
+# Reinstall and rebuild
+npm ci --production
+npm run build
+
+# Start application
+pm2 start wapsell-remix
+
+# Verify
+curl https://wapsell.com/api/health
+```
+
+### Database Rollback
+If database migrations need to be rolled back:
+
+```bash
+# List migrations
+npm run prisma migrate status
+
+# Rollback last migration
+npm run prisma migrate resolve --rolled-back 001_initial
+
+# Restart application
+pm2 restart wapsell-remix
+```
+
+## Maintenance
+
+### Regular Tasks
+```bash
+# Update dependencies (monthly)
+npm update
+
+# Security audit
+npm audit fix
+
+# Check for outdated packages
+npm outdated
+
+# Clean cache
+npm cache clean --force
+```
+
+### Backup
+```bash
+# Backup database
+pg_dump postgresql://user:password@localhost:5432/wapsell > backup_$(date +%Y%m%d).sql
+
+# Backup application directory
+tar -czf /backup/wapsell_$(date +%Y%m%d).tar.gz /opt/wapsell
+
+# Backup to cloud (S3, etc)
+aws s3 cp backup_$(date +%Y%m%d).sql s3://your-bucket/backups/
+```
+
+### Log Rotation
+Configure log rotation in `/etc/logrotate.d/wapsell`:
+
+```
+/var/log/pm2*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    notifempty
+    create 0640 www-data www-data
+    sharedscripts
 }
 ```
 
-**Backend (API):**
-```nginx
-server {
-    listen 443 ssl;
-    server_name api.wapsell.com;
-    
-    location / {
-        proxy_pass http://localhost:8000;
-        proxy_set_header Host $host;
-    }
-}
-```
+## Environment Variables Reference
 
-## Scaling Considerations
-
-### Database
-Currently SQLite. For production scale:
-- Migrate to PostgreSQL
-- Add connection pooling
-- Setup automated backups
-
-### API
-- Add load balancer (nginx)
-- Run multiple API instances
-- Use Docker scaling: `docker compose up -d --scale api=3`
-
-### Caching
-- Add Redis for session storage
-- Cache LLM responses
-
-## Security Hardening
-
-- [ ] Enable HTTPS/SSL certificates
-- [ ] Rate limiting on auth endpoints
-- [ ] WAF (Web Application Firewall)
-- [ ] DDoS protection (Cloudflare)
-- [ ] Database encryption at rest
-- [ ] Regular security audits
-- [ ] Database backups (automated)
-- [ ] Log aggregation & monitoring
-
-## Backup Strategy
-
-### Automated Backups (Recommended)
-
-Create cron job on VPS:
-
-```bash
-# SSH to VPS
-ssh root@89.167.96.239
-
-# Edit crontab
-crontab -e
-
-# Add this line (backup daily at 2 AM)
-0 2 * * * cd /opt/wapsell/services/api && cp wapsell.db /backups/wapsell-$(date +%Y%m%d).db && find /backups -name "wapsell-*.db" -mtime +30 -delete
-```
-
-### Manual Backup
-
-```bash
-ssh root@89.167.96.239 "
-  mkdir -p /backups
-  cp /opt/wapsell/services/api/wapsell.db /backups/wapsell-$(date +%Y%m%d-%H%M%S).db
-"
-```
-
-## Monitoring & Alerts
-
-### Health Checks
-
-GitHub Actions workflow already includes health checks:
-```bash
-curl -sf http://localhost:3010/es
-curl -sf http://localhost:8000/health
-```
-
-### Metrics to Monitor
-
-- API response time
-- Database query performance
-- Docker container memory/CPU
-- Deployment success/failure rate
-- Error rates in logs
-
-### Set Up Monitoring (Future)
-
-- Prometheus for metrics
-- Grafana for dashboards
-- Sentry for error tracking
-- Datadog or New Relic for APM
-
-## Deployment Checklist
-
-- [ ] Code reviewed and tested locally
-- [ ] All tests pass: `pytest test_main.py -v`
-- [ ] Commit message follows convention
-- [ ] Push to feature branch, create PR
-- [ ] PR reviewed and approved
-- [ ] Merge to main
-- [ ] GitHub Actions workflow runs
-- [ ] Deployment completes (health checks pass)
-- [ ] Verify production: https://wapsell.com
-- [ ] Monitor logs for errors
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `NODE_ENV` | Environment | `production` |
+| `PORT` | Application port | `3000` |
+| `DATABASE_URL` | PostgreSQL connection | `postgresql://user:pass@localhost/db` |
+| `REDIS_URL` | Redis connection | `redis://localhost:6379` |
+| `JWT_SECRET` | JWT signing secret | `your_secret_key` |
+| `SESSION_SECRET` | Session encryption | `your_session_secret` |
+| `VITE_API_URL` | API endpoint | `https://api.wapsell.com` |
+| `KAFKA_BROKERS` | Kafka servers | `kafka1:9092,kafka2:9092` |
 
 ## Support
 
-- **Deployment issues:** Check GitHub Actions logs first
-- **SSH access:** Verify key permissions and IP allowlist
-- **Database issues:** See VPS troubleshooting section
-
----
-
-**Last updated:** 2026-06-13
+For issues or questions:
+1. Check the logs: `pm2 logs wapsell-remix`
+2. Review this guide's troubleshooting section
+3. Check GitHub Issues: https://github.com/yourusername/wapsell/issues
+4. Contact the development team

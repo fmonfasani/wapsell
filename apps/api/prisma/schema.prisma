@@ -1,0 +1,2673 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AperturaCaja {
+  id             String           @id @default(uuid())
+  empresaId      String
+  cajaId         String
+  usuarioId      String
+  montoInicial   Decimal          @db.Decimal(18, 2)
+  fechaApertura  DateTime         @default(now())
+  fechaCierre    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  Caja           Caja             @relation(fields: [empresaId, cajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario          @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  ArqueoCaja     ArqueoCaja[]
+  CierreCaja     CierreCaja?
+  MovimientoCaja MovimientoCaja[]
+
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
+  @@unique([empresaId, id])
+}
+
+model AplicacionPago {
+  id            String   @id @default(uuid())
+  empresaId     String
+  pagoId        String
+  deudaId       String
+  montoAplicado Decimal  @db.Decimal(18, 2)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  Deuda         Deuda    @relation(fields: [empresaId, deudaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Pago          Pago     @relation(fields: [empresaId, pagoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([pagoId, deudaId])
+}
+
+model ArqueoCaja {
+  id                                            String        @id @default(uuid())
+  empresaId                                     String
+  cajaId                                        String
+  aperturaCajaId                                String
+  usuarioId                                     String
+  fondoFijoContado                              Decimal       @db.Decimal(18, 2)
+  efectivoVentasContado                         Decimal       @db.Decimal(18, 2)
+  efectivoDeudasContado                         Decimal       @db.Decimal(18, 2)
+  gastosRetirosRegistrados                      Decimal       @db.Decimal(18, 2)
+  efectivoEsperado                              Decimal       @db.Decimal(18, 2)
+  efectivoContado                               Decimal       @db.Decimal(18, 2)
+  diferencia                                    Decimal       @db.Decimal(18, 2)
+  autorizacionId                                String?
+  fechaArqueo                                   DateTime      @default(now())
+  createdAt                                     DateTime      @default(now())
+  updatedAt                                     DateTime      @updatedAt
+  usuarioEntranteId                             String
+  AperturaCaja                                  AperturaCaja  @relation(fields: [empresaId, aperturaCajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Autorizacion                                  Autorizacion? @relation(fields: [empresaId, autorizacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Caja                                          Caja          @relation(fields: [empresaId, cajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_ArqueoCaja_usuarioEntranteIdToUsuario Usuario       @relation("ArqueoCaja_usuarioEntranteIdToUsuario", fields: [empresaId, usuarioEntranteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_ArqueoCaja_usuarioIdToUsuario         Usuario       @relation("ArqueoCaja_usuarioIdToUsuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Attachment {
+  id          String    @id @default(uuid())
+  messageId   String
+  businessId  String
+  storageKey  String
+  filename    String
+  mimeType    String
+  sizeBytes   BigInt
+  durationSec Int?
+  metadata    Json?
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+  Message     Message   @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([messageId, deletedAt])
+  @@index([storageKey])
+}
+
+model AuditLog {
+  id                 String        @id @default(uuid())
+  empresaId          String
+  usuarioId          String?
+  fechaHora          DateTime      @default(now())
+  accion             String
+  entidadAfectada    String
+  entidadId          String?
+  valoresAnteriores  Json?
+  valoresPosteriores Json?
+  motivo             String?
+  autorizacionId     String?
+  ventaId            String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  Autorizacion       Autorizacion? @relation(fields: [empresaId, autorizacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa            Empresa       @relation(fields: [empresaId], references: [id])
+  Usuario            Usuario?      @relation(fields: [usuarioId], references: [id])
+  Venta              Venta?        @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Autorizacion {
+  id                String       @id @default(uuid())
+  empresaId         String
+  autorizadorId     String
+  operacion         String
+  entidadAfectada   String?
+  entidadId         String?
+  motivo            String?
+  fechaAutorizacion DateTime     @default(now())
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  ArqueoCaja        ArqueoCaja[]
+  AuditLog          AuditLog[]
+  Usuario           Usuario      @relation(fields: [empresaId, autorizadorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa           Empresa      @relation(fields: [empresaId], references: [id])
+
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
+  @@unique([empresaId, id])
+}
+
+model Caja {
+  id             String           @id @default(uuid())
+  empresaId      String           @unique
+  nombre         String           @default("Caja Principal")
+  fondoFijo      Decimal          @db.Decimal(18, 2)
+  estado         EstadoCaja       @default(CERRADA)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  AperturaCaja   AperturaCaja[]
+  ArqueoCaja     ArqueoCaja[]
+  Empresa        Empresa          @relation(fields: [empresaId], references: [id])
+  MovimientoCaja MovimientoCaja[]
+
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
+  @@unique([empresaId, id])
+}
+
+model CapabilityDefinition {
+  id              String            @id @default(uuid())
+  code            String            @unique
+  description     String?
+  category        String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  CapabilityGrant CapabilityGrant[]
+  RoleCapability  RoleCapability[]
+}
+
+model CapabilityGrant {
+  id                   String               @id @default(uuid())
+  businessId           String
+  roleGrantId          String
+  capabilityDefId      String
+  grantType            String               @default("GRANT")
+  reason               String?
+  grantedBy            String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  CapabilityDefinition CapabilityDefinition @relation(fields: [capabilityDefId], references: [id])
+  RoleGrant            RoleGrant            @relation(fields: [businessId, roleGrantId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([roleGrantId, capabilityDefId])
+  @@index([roleGrantId])
+}
+
+model Cart {
+  id         String     @id @default(uuid())
+  customerId String
+  businessId String
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  Empresa    Empresa    @relation(fields: [businessId], references: [id])
+  Cliente    Cliente    @relation(fields: [customerId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  CartItem   CartItem[]
+
+  @@unique([customerId, businessId])
+  @@unique([businessId, id])
+  @@index([businessId, customerId])
+}
+
+model CartItem {
+  id         String   @id @default(uuid())
+  businessId String
+  cartId     String
+  productoId String
+  cantidad   Decimal  @db.Decimal(18, 4)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  Cart       Cart     @relation(fields: [businessId, cartId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
+  Producto   Producto @relation(fields: [businessId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([cartId, productoId])
+  @@index([cartId])
+}
+
+model CierreCaja {
+  id             String       @id @default(uuid())
+  empresaId      String
+  aperturaCajaId String       @unique
+  usuarioId      String
+  fechaCierre    DateTime     @default(now())
+  montoFinal     Decimal      @db.Decimal(18, 2)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  AperturaCaja   AperturaCaja @relation(fields: [empresaId, aperturaCajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario      @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4a): the one-to-one reference carries the business.
+  @@unique([empresaId, aperturaCajaId])
+}
+
+model Cliente {
+  id                      String                    @id @default(uuid())
+  empresaId               String
+  nombre                  String
+  email                   String?
+  telefono                String?
+  direccion               String?
+  limiteCredito           Decimal?                  @db.Decimal(18, 2)
+  activo                  Boolean                   @default(true)
+  /// E2b — when this customer last left the store chat («últ. vez», seen by the team only).
+  lastSeenAt              DateTime?
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  condicionIva            String?
+  cuit                    String?
+  esMayorista             Boolean                   @default(false)
+  estadoLegajo            EstadoLegajo?
+  googleId                String?                   @unique
+  passwordHash            String?
+  razonSocial             String?
+  Cart                    Cart[]
+  CheckoutPedido          CheckoutPedido[]
+  CustomerLabelAssignment CustomerLabelAssignment[]
+  Empresa                 Empresa                   @relation(fields: [empresaId], references: [id])
+  ConversationParticipant ConversationParticipant[]
+  CuentaCorriente         CuentaCorriente[]
+  Deuda                   Deuda[]
+  DevolucionCliente       DevolucionCliente[]
+  Legajo                  Legajo?
+  PushSubscription        PushSubscription[]
+  Reaction                Reaction[]
+  Message                 Message[]
+  MessageReadReceipt      MessageReadReceipt[]
+  MessagingReadPreference MessagingReadPreference[]
+  Pedido                  Pedido[]
+  Venta                   Venta[]
+  PhoneNumber             PhoneNumber[]
+  SMSAlert                SMSAlert[]
+  EmailPreference         EmailPreference?          @relation("EmailPreference_cliente")
+
+  compradorId String?
+  Comprador   Comprador? @relation(fields: [compradorId], references: [id])
+
+  @@unique([empresaId, email])
+  @@unique([empresaId, compradorId])
+  @@unique([id, empresaId])
+}
+
+model Compra {
+  id                     String                @id @default(uuid())
+  empresaId              String
+  proveedorId            String
+  usuarioId              String
+  estado                 EstadoCompra          @default(BORRADOR)
+  total                  Decimal               @db.Decimal(18, 2)
+  fechaOrden             DateTime              @default(now())
+  fechaRecepcionEsperada DateTime?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  fechaVencimientoPago   DateTime?
+  numeroFactura          String?
+  saldo                  Decimal               @default(0) @db.Decimal(18, 2)
+  totalPagado            Decimal               @default(0) @db.Decimal(18, 2)
+  Empresa                Empresa               @relation(fields: [empresaId], references: [id])
+  Proveedor              Proveedor             @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                Usuario               @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  CompraItem             CompraItem[]
+  DevolucionProveedor    DevolucionProveedor[]
+  PagoProveedor          PagoProveedor[]
+  RecepcionCompra        RecepcionCompra[]
+
+  @@unique([empresaId, id])
+}
+
+model CompraItem {
+  id               String   @id @default(uuid())
+  empresaId        String
+  compraId         String
+  productoId       String
+  cantidadPedida   Decimal  @db.Decimal(18, 4)
+  cantidadRecibida Decimal  @default(0) @db.Decimal(18, 4)
+  costoUnitario    Decimal  @db.Decimal(18, 4)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  Compra           Compra   @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto         Producto @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Conversation {
+  id                      String                    @id @default(uuid())
+  businessId              String
+  type                    MessagingConversationType
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  deletedAt               DateTime?
+  /// E6 — the team member in charge of this chat (Owner/Admin assign it); null: nobody yet.
+  assignedUserId          String?
+  assignedAt              DateTime?
+  Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
+  Assignee                Membership?               @relation("ConversationAssignee", fields: [assignedUserId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  ConversationAssociation ConversationAssociation[]
+  ConversationParticipant ConversationParticipant[]
+  ConversationPreference  ConversationPreference[]
+  Message                 Message[]
+
+  @@unique([id, businessId])
+  @@index([businessId, assignedUserId])
+  @@index([businessId, deletedAt])
+  @@index([businessId, updatedAt])
+}
+
+model ConversationAssociation {
+  id             String                   @id @default(uuid())
+  conversationId String
+  businessId     String
+  entityType     MessagingAssociationType
+  entityId       String
+  active         Boolean                  @default(true)
+  changedBy      String?
+  reason         String?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  Conversation   Conversation             @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, conversationId, active])
+  @@index([businessId, entityType, entityId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ConversationParticipant {
+  id                    String                 @id @default(uuid())
+  conversationId        String
+  businessId            String
+  userId                String?
+  customerId            String?
+  joinedAt              DateTime               @default(now())
+  leftAt                DateTime?
+  removedAt             DateTime?
+  isAdmin               Boolean                @default(false)
+  Conversation          Conversation           @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Cliente               Cliente?               @relation(fields: [customerId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Membership            Membership?            @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  ConversationReadState ConversationReadState?
+
+  /// E2: lets ConversationReadState carry the business in its reference (ADR-DAT-020).
+  @@unique([id, businessId])
+  @@index([businessId, customerId])
+  @@index([businessId, userId])
+  @@index([conversationId, joinedAt])
+  @@index([conversationId, leftAt])
+}
+
+/// E6 — how one team member keeps a chat in their own inbox, like WhatsApp: pinned on top,
+/// archived out of the way, or muted (no sound, push or e-mail) until a time. Personal: what
+/// one person does never changes anyone else's inbox.
+model ConversationPreference {
+  id             String       @id @default(uuid())
+  businessId     String
+  conversationId String
+  userId         String
+  pinnedAt       DateTime?
+  archivedAt     DateTime?
+  mutedUntil     DateTime?
+  updatedAt      DateTime     @updatedAt
+  Conversation   Conversation @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Membership     Membership   @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([conversationId, userId])
+  @@index([businessId, userId])
+}
+
+/// E6 — the Business's customer labels («Mayorista», «VIP»…), made by Owner/Admin. Only the
+/// team ever sees them.
+model CustomerLabel {
+  id                      String                    @id @default(uuid())
+  businessId              String
+  nombre                  String
+  /// One of the chat's label colours (see messaging/labels.ts).
+  color                   String
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
+  CustomerLabelAssignment CustomerLabelAssignment[]
+
+  @@unique([id, businessId])
+  @@unique([businessId, nombre])
+}
+
+/// E6 — a label put on a customer (anyone on the team).
+model CustomerLabelAssignment {
+  id            String        @id @default(uuid())
+  businessId    String
+  labelId       String
+  customerId    String
+  createdAt     DateTime      @default(now())
+  CustomerLabel CustomerLabel @relation(fields: [labelId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Cliente       Cliente       @relation(fields: [customerId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([labelId, customerId])
+  @@index([businessId, customerId])
+}
+
+/// E2 (messaging like WhatsApp) — how far one participant got in its conversation: up to which
+/// message it reached their screen (✓✓) and up to which they read it. Kept apart from read
+/// receipts (MessageReadReceipt), so the unread count works even with receipts turned off, and
+/// apart from the participant row, which the API returns: positions are never sent raw.
+/// Positions are message creation times. Goes with its participant when it is deleted.
+model ConversationReadState {
+  id                      String                  @id @default(uuid())
+  participantId           String
+  businessId              String
+  lastDeliveredAt         DateTime?
+  lastReadAt              DateTime?
+  /// E3 — when this participant was last e-mailed about unread customer messages; one mail
+  /// per run of unread messages.
+  lastAlertedAt           DateTime?
+  updatedAt               DateTime                @updatedAt
+  ConversationParticipant ConversationParticipant @relation(fields: [participantId, businessId], references: [id, businessId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([participantId, businessId])
+  @@index([businessId])
+}
+
+model CuentaCorriente {
+  id        String   @id @default(uuid())
+  empresaId String
+  clienteId String
+  saldo     Decimal  @default(0) @db.Decimal(18, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  Cliente   Cliente  @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Empresa   Empresa  @relation(fields: [empresaId], references: [id])
+  Deuda     Deuda[]
+  Pago      Pago[]
+
+  @@unique([empresaId, clienteId])
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
+  @@unique([empresaId, id])
+}
+
+model Deuda {
+  id                String           @id @default(uuid())
+  empresaId         String
+  clienteId         String
+  ventaId           String?
+  montoTotal        Decimal          @db.Decimal(18, 2)
+  montoPendiente    Decimal          @db.Decimal(18, 2)
+  fechaVencimiento  DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  cuentaCorrienteId String?
+  AplicacionPago    AplicacionPago[]
+  Cliente           Cliente          @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  CuentaCorriente   CuentaCorriente? @relation(fields: [empresaId, cuentaCorrienteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa           Empresa          @relation(fields: [empresaId], references: [id])
+  Venta             Venta?           @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
+  @@unique([empresaId, id])
+}
+
+model DevolucionCliente {
+  id                String           @id @default(uuid())
+  empresaId         String
+  negocioId         String?
+  clienteId         String
+  ventaId           String
+  creadoPorId       String
+  numeroDevolucion  Int?
+  estado            EstadoDevolucion @default(SOLICITADA)
+  fechaSolicitud    DateTime         @default(now())
+  fechaAutorizacion DateTime?
+  fechaRecibida     DateTime?
+  fechaProcesada    DateTime?
+  ventaFecha        DateTime
+  diasDesdeVenta    Int?
+  montoTotal        Decimal          @db.Decimal(18, 2)
+  montoComisiones   Decimal          @default(0) @db.Decimal(18, 2)
+  montoReembolsable Decimal          @db.Decimal(18, 2)
+  motivo            String
+  observaciones     String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  createdBy         String?
+
+  Cliente               Cliente                 @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Empresa               Empresa                 @relation(fields: [empresaId], references: [id])
+  Venta                 Venta                   @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  CreadoPor             Usuario?                @relation("DevolucionCliente_creadoPorIdToUsuario", fields: [empresaId, createdBy], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  DevolucionClienteItem DevolucionClienteItem[]
+  Reembolso             Reembolso?
+
+  @@unique([empresaId, numeroDevolucion])
+  @@unique([empresaId, id])
+  @@index([empresaId, estado])
+  @@index([empresaId, clienteId])
+  @@index([empresaId, ventaId])
+  @@index([empresaId, createdAt])
+  @@index([estado, fechaSolicitud])
+}
+
+model DevolucionClienteItem {
+  id                     String   @id @default(uuid())
+  empresaId              String
+  devolucionClienteId    String
+  ventaItemId            String
+  productoId             String
+  cantidad               Decimal  @db.Decimal(18, 4)
+  precioUnitarioOriginal Decimal  @db.Decimal(18, 2)
+  precioDevuelto         Decimal  @db.Decimal(18, 2)
+  descuentoItem          Decimal  @default(0) @db.Decimal(18, 2)
+  montoLineaDevuelto     Decimal  @db.Decimal(18, 2)
+  motivo                 String?
+  observaciones          String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  DevolucionCliente DevolucionCliente @relation(fields: [empresaId, devolucionClienteId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict)
+  VentaItem         VentaItem         @relation(fields: [empresaId, ventaItemId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto          Producto          @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([devolucionClienteId, ventaItemId])
+  @@index([devolucionClienteId])
+  @@index([ventaItemId])
+}
+
+model Reembolso {
+  id                  String          @id @default(uuid())
+  devolucionClienteId String          @unique
+  empresaId           String
+  referenceId         String?
+  estado              EstadoReembolso @default(PENDIENTE)
+  montoReembolsable   Decimal         @db.Decimal(18, 2)
+  montoActual         Decimal         @db.Decimal(18, 2)
+  metodoReembolso     String?
+  intentos            Int             @default(0)
+  ultimoIntento       DateTime?
+  proximoIntento      DateTime?
+  resultado           String?
+  motivoFalla         String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  procesadoEn         DateTime?
+
+  DevolucionCliente DevolucionCliente @relation(fields: [empresaId, devolucionClienteId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict)
+  Empresa           Empresa           @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, devolucionClienteId])
+  @@index([empresaId, estado])
+  @@index([empresaId, createdAt])
+  @@index([estado, proximoIntento])
+}
+
+model DevolucionProveedor {
+  id                      String                    @id @default(uuid())
+  empresaId               String
+  compraId                String
+  proveedorId             String
+  usuarioId               String
+  motivo                  String
+  fecha                   DateTime                  @default(now())
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  Compra                  Compra                    @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa                 Empresa                   @relation(fields: [empresaId], references: [id])
+  Proveedor               Proveedor                 @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                 Usuario                   @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  DevolucionProveedorItem DevolucionProveedorItem[]
+
+  @@unique([empresaId, id])
+}
+
+model DevolucionProveedorItem {
+  id                  String              @id @default(uuid())
+  empresaId           String
+  devolucionId        String
+  productoId          String
+  loteId              String?
+  cantidad            Decimal             @db.Decimal(18, 4)
+  costoUnitario       Decimal             @db.Decimal(18, 4)
+  DevolucionProveedor DevolucionProveedor @relation(fields: [empresaId, devolucionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Lote                Lote?               @relation(fields: [empresaId, loteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto            Producto            @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model DocumentoLegajo {
+  id            String              @id @default(uuid())
+  empresaId     String
+  legajoId      String
+  tipo          TipoDocumentoLegajo
+  rutaArchivo   String
+  nombreArchivo String
+  vencimiento   DateTime
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  Legajo        Legajo              @relation(fields: [empresaId, legajoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Empresa {
+  id                      String                    @id @default(uuid())
+  nombre                  String                    @unique
+  handle                  String?                   @unique
+  configuracion           Json
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  slug                    String                    @unique
+  /// ADR-IDN-014: the internal Wapsell business (platform administration). Hidden from the
+  /// public, the directory and the metrics; the database refuses to delete it or its accounts.
+  interno                 Boolean                   @default(false)
+  /// Fase 3: the store takes no new orders until then (it paused them from Pedidos en vivo).
+  pedidosPausadosHasta    DateTime?
+  /// OR-B4-058: the Business's CUIT (11 digits, no dashes). One CUIT, one Business.
+  cuit                    String?                   @unique
+  /// OR-B4-058: null (none given) · PENDIENTE (ARCA did not answer; retried) · FALTA_MP (active in
+  /// ARCA, waiting for the Mercado Pago account to compare) · VALIDADO · RECHAZADO (see cuitMotivo).
+  cuitEstado              String?
+  /// OR-B4-058: name in ARCA's register, as ARCA returned it.
+  cuitRazonSocial         String?
+  /// OR-B4-058: why it is not validated, in plain words.
+  cuitMotivo              String?
+  /// OR-B4-058: ARCA's warnings on an active CUIT (validated anyway; the Business is told).
+  cuitAvisos              String[]                  @default([])
+  cuitVerificadoAt        DateTime?
+  cuitValidadoAt          DateTime?
+  /// OR-B4-058 rule 6: Businesses that existed before the rule never lose online orders for it.
+  cuitExento              Boolean                   @default(false)
+  AuditLog                AuditLog[]
+  Autorizacion            Autorizacion[]
+  Caja                    Caja?
+  Cart                    Cart[]
+  CheckoutPedido          CheckoutPedido[]
+  ReembolsoPedido         ReembolsoPedido[]
+  Cliente                 Cliente[]
+  Compra                  Compra[]
+  Conversation            Conversation[]
+  CustomerLabel           CustomerLabel[]
+  CuentaCorriente         CuentaCorriente[]
+  Deuda                   Deuda[]
+  DevolucionCliente       DevolucionCliente[]
+  DevolucionProveedor     DevolucionProveedor[]
+  Entrega                 Entrega[]
+  Familia                 Familia[]
+  Invitacion              Invitacion[]
+  Lote                    Lote[]
+  Membership              Membership[]
+  MessageReadReceipt      MessageReadReceipt[]
+  MessagingReadPreference MessagingReadPreference[]
+  MovimientoStock         MovimientoStock[]
+  Notificacion            Notificacion[]
+  Pago                    Pago[]
+  PagoProveedor           PagoProveedor[]
+  PagoRepartidor          PagoRepartidor[]
+  Pedido                  Pedido[]
+  PosicionRepartidor      PosicionRepartidor[]
+  Presentacion            Presentacion[]
+  Producto                Producto[]
+  ProductoFoto            ProductoFoto[]
+  ProductoProveedor       ProductoProveedor[]
+  Proveedor               Proveedor[]
+  Reembolso               Reembolso[]
+  RecepcionCompra         RecepcionCompra[]
+  ReglaFidelizacion       ReglaFidelizacion[]
+  Subfamilia              Subfamilia[]
+  Subtipo                 Subtipo[]
+  Tipo                    Tipo[]
+  Ubicacion               Ubicacion[]
+  Oferta                  Oferta[]
+  OfertaProducto          OfertaProducto[]
+  Usuario                 Usuario[]
+  UserEmpresa             UserEmpresa[]
+  Venta                   Venta[]
+  PhoneNumber             PhoneNumber[]
+  SMSAlert                SMSAlert[]
+  NotificationPreference  NotificationPreference[]
+  NotificationDigest      NotificationDigest[]
+  EmailTemplate           EmailTemplate[]
+  EmailLog                EmailLog[]
+  EmailPreference         EmailPreference[]
+  EmailCampaign           EmailCampaign[]
+  AnalyticsEvent          AnalyticsEvent[]
+  AnalyticsAggregation    AnalyticsAggregation[]
+  AnalyticsDashboard      AnalyticsDashboard[]
+  Payment                 Payment[]
+  PaymentIntent           PaymentIntent[]
+  PaymentWebhook          PaymentWebhook[]
+  Refund                  Refund[]
+  RolNegocio              RolNegocio[]
+  PedidoWapsell           PedidoWapsell[]
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(uuid())
+  empresaId String
+  userId    String?
+  eventType String // 'PAGE_VIEW', 'CONVERSION', 'ERROR', 'PERFORMANCE', 'CUSTOM'
+  eventName String // e.g., 'checkout_started', 'product_viewed'
+  category  String? // e.g., 'sales', 'inventory', 'users'
+  timestamp DateTime @default(now())
+  metadata  Json? // {productId, quantity, value, customerId, orderId, errorMessage, duration, ...}
+  sessionId String? // For session-based tracking
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  Empresa   Empresa  @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, eventType, timestamp])
+  @@index([empresaId, userId, timestamp])
+  @@index([sessionId])
+}
+
+model AnalyticsAggregation {
+  id          String   @id @default(uuid())
+  empresaId   String
+  period      String // 'DAILY', 'WEEKLY', 'MONTHLY'
+  periodStart DateTime
+  periodEnd   DateTime
+  eventType   String // 'PAGE_VIEW', 'CONVERSION', 'ERROR', 'PERFORMANCE'
+  eventName   String? // NULL for aggregated by type
+  count       Int
+  uniqueUsers Int
+  avgValue    Decimal? @db.Decimal(18, 2) // For conversions/revenue
+  metadata    Json? // {topProducts, topPages, errorRate, ...}
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  Empresa     Empresa  @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, period, periodStart, eventType, eventName])
+  @@index([empresaId, period, periodStart])
+}
+
+model AnalyticsDashboard {
+  id              String   @id @default(uuid())
+  empresaId       String
+  name            String
+  description     String?
+  dashboardConfig Json // {widgets: [{type, metric, period, filters}]}
+  isPublic        Boolean  @default(false)
+  createdBy       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  Empresa         Empresa  @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId])
+}
+
+model Entrega {
+  id                                    String    @id @default(uuid())
+  empresaId                             String
+  pedidoId                              String    @unique
+  preparadorId                          String?
+  repartidorId                          String?
+  resultado                             String?
+  medioCobro                            String?
+  fechaEntrega                          DateTime?
+  createdAt                             DateTime  @default(now())
+  updatedAt                             DateTime  @updatedAt
+  Empresa                               Empresa   @relation(fields: [empresaId], references: [id])
+  Pedido                                Pedido    @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_Entrega_preparadorIdToUsuario Usuario?  @relation("Entrega_preparadorIdToUsuario", fields: [empresaId, preparadorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario_Entrega_repartidorIdToUsuario Usuario?  @relation("Entrega_repartidorIdToUsuario", fields: [empresaId, repartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, pedidoId])
+}
+
+model Familia {
+  id                String              @id @default(uuid())
+  empresaId         String
+  nombre            String
+  prefijo           String              @db.Char(3)
+  activo            Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  Empresa           Empresa             @relation(fields: [empresaId], references: [id])
+  Producto          Producto[]
+  ReglaFidelizacion ReglaFidelizacion[]
+  Subfamilia        Subfamilia[]
+  Oferta            Oferta[]
+
+  @@unique([empresaId, nombre])
+  @@unique([empresaId, prefijo])
+  /// ADR-DAT-020: lets a new reference carry the business (Oferta, stage C3).
+  @@unique([empresaId, id])
+}
+
+model Invitacion {
+  id            String     @id @default(uuid())
+  empresaId     String
+  email         String
+  rol           RolUsuario
+  token         String     @unique
+  invitadoPorId String
+  expiraEn      DateTime
+  usadaEn       DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  Empresa       Empresa    @relation(fields: [empresaId], references: [id])
+  Usuario       Usuario    @relation(fields: [empresaId, invitadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Legajo {
+  id                        String            @id @default(uuid())
+  empresaId                 String
+  usuarioId                 String?           @unique
+  clienteId                 String?           @unique
+  cuit                      String?
+  razonSocial               String?
+  condicionIva              String?
+  tipoFactura               String?
+  dni                       String?
+  telefono                  String?
+  direccion                 String?
+  vehiculoDatos             String?
+  licenciaConducir          String?
+  /// OR-B4-059 — identity checked with ARCA (padrón A13) from the DNI: VERIFICADA | NO_COINCIDE |
+  /// NO_ENCONTRADA | PENDIENTE. Only the name and the key state are kept from ARCA's answer.
+  cuil                      String?
+  identidadEstado           String?
+  identidadDni              String?
+  identidadNombre           String?
+  identidadMotivo           String?
+  identidadIntentoAt        DateTime?
+  identidadVerificadaAt     DateTime?
+  /// OR-B4-060 — why the Owner sent the dossier back, and when; cleared on approval.
+  rechazoMotivo             String?
+  rechazadoAt               DateTime?
+  identidadConsentimientoAt DateTime?
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
+  DocumentoLegajo           DocumentoLegajo[]
+  Cliente                   Cliente?          @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Usuario                   Usuario?          @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
+  @@unique([empresaId, id])
+  @@unique([empresaId, usuarioId])
+  @@unique([clienteId, empresaId])
+}
+
+model Lote {
+  id                      String                    @id @default(uuid())
+  empresaId               String
+  productoId              String
+  numeroLote              String
+  /// Only for products that control expiry (OR-B4-046 rule 9); null for the rest.
+  vencimiento             DateTime?
+  cantidad                Decimal                   @db.Decimal(18, 4)
+  /// OR-B4-015 / R8-INV-003 (#166): where the lot is. A lot created without a location goes to its
+  /// business's main location (database trigger, migration 20261120010000), so every path that
+  /// creates lots keeps working as it is.
+  ubicacionId             String                    @default(dbgenerated())
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  DevolucionProveedorItem DevolucionProveedorItem[]
+  Empresa                 Empresa                   @relation(fields: [empresaId], references: [id])
+  Producto                Producto                  @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Ubicacion               Ubicacion                 @relation(fields: [empresaId, ubicacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  MovimientoStock         MovimientoStock[]
+
+  @@unique([productoId, numeroLote, empresaId])
+  @@unique([empresaId, id])
+  @@index([ubicacionId])
+}
+
+model Membership {
+  id                      String                    @id @default(uuid())
+  userId                  String
+  businessId              String
+  role                    RolUsuario
+  status                  MembershipStatus          @default(ACTIVE)
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  /// E2b — when this person last left the panel of this business («últ. vez»).
+  lastSeenAt              DateTime?
+  /// OR-B4-060 — when the person was removed from the team (status INACTIVE).
+  bajaAt                  DateTime?
+  /// OR-B4-060 C2 — the Owner let this Administrador assign (lesser) roles. Only the Owner sets it.
+  asignaRoles             Boolean                   @default(false)
+  ConversationParticipant ConversationParticipant[]
+  Empresa                 Empresa                   @relation(fields: [businessId], references: [id])
+  User                    User                      @relation(fields: [userId], references: [id])
+  Message                 Message[]
+  MessageReadReceipt      MessageReadReceipt[]
+  MessagingReadPreference MessagingReadPreference[]
+  RoleGrant               RoleGrant?
+  PushSubscription        PushSubscription[]
+  MessageStar             MessageStar[]
+  ConversationPreference  ConversationPreference[]
+  AssignedConversations   Conversation[]            @relation("ConversationAssignee")
+
+  @@unique([userId, businessId])
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
+  @@unique([businessId, id])
+  @@index([businessId, userId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model Message {
+  id                 String               @id @default(uuid())
+  conversationId     String
+  businessId         String
+  authorUserId       String?
+  authorCustomerId   String?
+  sequence           BigInt
+  clientMessageId    String
+  type               MessagingMessageType
+  content            String?
+  createdAt          DateTime             @default(now())
+  deliveredAt        DateTime?
+  readAt             DateTime?
+  editedAt           DateTime?
+  deletedAt          DateTime?
+  deletedByUserId    String?
+  replyToMessageId   String?
+  /// E4: sent with «Reenviar» from another chat (the bubble says «Reenviado»).
+  forwarded          Boolean              @default(false)
+  /// E6b: the greeting or the away message the store sends by itself («Mensaje automático»).
+  automatic          Boolean              @default(false)
+  Attachment         Attachment[]
+  Cliente            Cliente?             @relation(fields: [authorCustomerId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Membership         Membership?          @relation(fields: [authorUserId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Conversation       Conversation         @relation(fields: [conversationId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  MessageReadReceipt MessageReadReceipt[]
+  Reaction           Reaction[]
+  MessageStar        MessageStar[]
+
+  @@unique([conversationId, clientMessageId, authorCustomerId])
+  @@unique([conversationId, clientMessageId, authorUserId])
+  @@unique([conversationId, sequence])
+  @@unique([id, businessId])
+  @@index([businessId, conversationId, createdAt])
+  @@index([conversationId, deletedAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model MessageReadReceipt {
+  id         String      @id @default(uuid())
+  messageId  String
+  businessId String
+  userId     String?
+  customerId String?
+  readAt     DateTime    @default(now())
+  Empresa    Empresa     @relation(fields: [businessId], references: [id])
+  Cliente    Cliente?    @relation(fields: [customerId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Message    Message     @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Membership Membership? @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([messageId, customerId])
+  @@unique([messageId, userId])
+  @@index([businessId, customerId])
+  @@index([businessId, messageId])
+  @@index([businessId, userId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model MessagingReadPreference {
+  id         String      @id @default(uuid())
+  businessId String
+  userId     String?
+  customerId String?
+  enabled    Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  Empresa    Empresa     @relation(fields: [businessId], references: [id])
+  Cliente    Cliente?    @relation(fields: [customerId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Membership Membership? @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([customerId, businessId])
+  @@unique([userId, businessId])
+  @@index([businessId, customerId])
+  @@index([businessId, userId])
+}
+
+model MovimientoCaja {
+  id             String        @id @default(uuid())
+  empresaId      String
+  cajaId         String
+  aperturaCajaId String?
+  usuarioId      String
+  tipo           String
+  monto          Decimal       @db.Decimal(18, 2)
+  descripcion    String?
+  referenciaId   String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  AperturaCaja   AperturaCaja? @relation(fields: [empresaId, aperturaCajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Caja           Caja          @relation(fields: [empresaId, cajaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario        Usuario       @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model MovimientoStock {
+  id                   String           @id @default(uuid())
+  empresaId            String
+  productoId           String
+  loteId               String?
+  tipoMovimiento       String
+  cantidad             Decimal          @db.Decimal(18, 4)
+  /// ADR-DAT-009: the unit cost of this movement, so the stock is valued at weighted average cost.
+  costoUnitario        Decimal?         @db.Decimal(18, 4)
+  motivo               String
+  referenciaId         String?
+  usuarioId            String?
+  recepcionCompraId    String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  loteVencidoAlMomento Boolean          @default(false)
+  Empresa              Empresa          @relation(fields: [empresaId], references: [id])
+  Lote                 Lote?            @relation(fields: [empresaId, loteId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto             Producto         @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  RecepcionCompra      RecepcionCompra? @relation(fields: [empresaId, recepcionCompraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario              Usuario?         @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Notificacion {
+  id           String   @id @default(uuid())
+  empresaId    String
+  pedidoId     String?
+  evento       String
+  canal        String
+  destinatario String
+  estadoEnvio  String
+  mensaje      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  Empresa      Empresa  @relation(fields: [empresaId], references: [id])
+  Pedido       Pedido?  @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Pago {
+  id              String            @id @default(uuid())
+  empresaId       String
+  usuarioId       String?
+  ventaId         String?
+  deudaId         String?
+  monto           Decimal           @db.Decimal(18, 2)
+  medio           String
+  estado          EstadoPago        @default(PENDIENTE)
+  comision        Decimal           @default(0) @db.Decimal(18, 2)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  pedidoId        String?
+  montoRecibido   Decimal?          @db.Decimal(18, 2)
+  vuelto          Decimal?          @db.Decimal(18, 2)
+  referencia      String?
+  /// A retried payment with the same key returns the first one (unique per Business).
+  idempotencyKey  String?
+  AplicacionPago  AplicacionPago[]
+  ReembolsoPedido ReembolsoPedido[]
+  CuentaCorriente CuentaCorriente?  @relation(fields: [empresaId, deudaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa         Empresa           @relation(fields: [empresaId], references: [id])
+  Pedido          Pedido?           @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario         Usuario?          @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Venta           Venta?            @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4a): lets references carry the business.
+  @@unique([empresaId, id])
+  @@unique([empresaId, idempotencyKey])
+}
+
+model PagoProveedor {
+  id          String    @id @default(uuid())
+  empresaId   String
+  compraId    String
+  proveedorId String
+  usuarioId   String
+  monto       Decimal   @db.Decimal(18, 2)
+  medioPago   String
+  referencia  String?
+  fecha       DateTime  @default(now())
+  notas       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  Compra      Compra    @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa     Empresa   @relation(fields: [empresaId], references: [id])
+  Proveedor   Proveedor @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario     Usuario   @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Pedido {
+  id                  String               @id @default(uuid())
+  empresaId           String
+  clienteId           String
+  usuarioId           String?
+  estado              EstadoPedido         @default(RECIBIDO)
+  canalOrigen         String
+  total               Decimal              @db.Decimal(18, 2)
+  descuento           Decimal              @default(0) @db.Decimal(18, 2)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  idempotencyKey      String?
+  /// OR-B4-053: N° per business (1, 2, 3…). The database assigns it on insert (trigger
+  /// «Pedido_numerar»); never set it by hand.
+  numero              Int?
+  /// OR-B4-054, fase 2b: how the customer receives it (null on orders placed before).
+  tipoEntrega         TipoEntrega?
+  /// Where to deliver: the address, the courier's notes and the pin, as the customer confirmed them.
+  direccionEntrega    String?
+  indicacionesEntrega String?
+  latEntrega          Float?
+  lngEntrega          Float?
+  /// Straight-line km from the store, and the fee: all the courier's, apart from `total`.
+  kmEntrega           Float?
+  costoEnvio          Decimal              @default(0) @db.Decimal(18, 2)
+  /// OR-B4-055: a paid order not accepted by then is rejected and refunded (3 minutes).
+  aceptarAntes        DateTime?
+  /// Fase 3: when the store said it would be ready (it accepted choosing 10, 20 or 30 minutes).
+  listoEstimado       DateTime?
+  /// Fase 4: when each step happened, for the customer's tracking screen.
+  aceptadoAt          DateTime?
+  listoAt             DateTime?
+  salioAt             DateTime?
+  entregadoAt         DateTime?
+  /// Fase 5: who carries it (a team member of this Business).
+  repartidorId        String?
+  /// Fase 5: the code the customer tells the courier. Only the customer's screen shows it; no
+  /// code, no delivery (OR-B4-054 #5), and after 5 wrong tries it locks.
+  codigoEntrega       String?
+  intentosCodigo      Int                  @default(0)
+  /// Fase 5: the payout that paid the courier this delivery's fee (null: still owed).
+  pagoRepartidorId    String?
+  Entrega             Entrega?
+  CheckoutPedido      CheckoutPedido?
+  ReembolsoPedido     ReembolsoPedido[]
+  Notificacion        Notificacion[]
+  Pago                Pago[]
+  Cliente             Cliente              @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Empresa             Empresa              @relation(fields: [empresaId], references: [id])
+  Usuario             Usuario?             @relation("PedidoToUsuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Repartidor          Usuario?             @relation("PedidoRepartidor", fields: [empresaId, repartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  PagoRepartidor      PagoRepartidor?      @relation(fields: [empresaId, pagoRepartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  PosicionRepartidor  PosicionRepartidor[]
+  PedidoItem          PedidoItem[]
+  Venta               Venta?
+
+  @@unique([empresaId, id])
+  @@unique([empresaId, numero])
+  @@index([estado, aceptarAntes])
+  @@index([empresaId, repartidorId, estado])
+}
+
+/// Fase 5 (OR-B4-054) — where the courier was while carrying an order, every few seconds, so the
+/// customer sees the path done. Deleted after 30 days.
+model PosicionRepartidor {
+  id        String   @id @default(uuid())
+  empresaId String
+  pedidoId  String
+  usuarioId String
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now())
+  Empresa   Empresa  @relation(fields: [empresaId], references: [id])
+  Pedido    Pedido   @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Usuario   Usuario  @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, id])
+  @@index([empresaId, pedidoId, createdAt])
+  @@index([createdAt])
+}
+
+/// Fase 5 (OR-B4-054 #10) — the store paid a courier the fees of their deliveries (100 % theirs).
+model PagoRepartidor {
+  id           String   @id @default(uuid())
+  empresaId    String
+  repartidorId String
+  monto        Decimal  @db.Decimal(18, 2)
+  envios       Int
+  createdAt    DateTime @default(now())
+  Empresa      Empresa  @relation(fields: [empresaId], references: [id])
+  Repartidor   Usuario  @relation(fields: [empresaId, repartidorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Pedido       Pedido[]
+
+  @@unique([empresaId, id])
+  @@index([empresaId, repartidorId])
+}
+
+model PedidoItem {
+  id                              String             @id @default(uuid())
+  empresaId                       String
+  pedidoId                        String
+  productoId                      String
+  cantidad                        Decimal            @db.Decimal(18, 4)
+  precioUnitario                  Decimal            @db.Decimal(18, 2)
+  descuentoItem                   Decimal            @default(0) @db.Decimal(18, 2)
+  createdAt                       DateTime           @default(now())
+  updatedAt                       DateTime           @updatedAt
+  descuentoFidelizacionPorcentaje Decimal?           @db.Decimal(5, 2)
+  reglaFidelizacionId             String?
+  /// OR-B4-046 §4.4 (stage C3): the offer that set this line's price, if any.
+  ofertaId                        String?
+  /// OR-B4-051 (stage C4): which discount won (D5: they never add up); null on older lines.
+  origenPrecio                    OrigenPrecio?
+  Oferta                          Oferta?            @relation(fields: [empresaId, ofertaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Pedido                          Pedido             @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto                        Producto           @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  ReglaFidelizacion               ReglaFidelizacion? @relation(fields: [empresaId, reglaFidelizacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+model Permiso {
+  id             String           @id @default(uuid())
+  nombre         String           @unique
+  descripcion    String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  UsuarioPermiso UsuarioPermiso[]
+}
+
+model Presentacion {
+  id               String   @id @default(uuid())
+  empresaId        String
+  productoId       String
+  nombre           String
+  factorConversion Decimal  @db.Decimal(18, 4)
+  activo           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  Empresa          Empresa  @relation(fields: [empresaId], references: [id])
+  Producto         Producto @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([productoId, nombre])
+}
+
+model Producto {
+  id                      String                    @id @default(uuid())
+  empresaId               String
+  nombre                  String
+  codigoInterno           String
+  codigoBarras            String?
+  marca                   String?
+  unidadBase              UnidadBase
+  costo                   Decimal                   @db.Decimal(18, 4)
+  precioMinorista         Decimal                   @db.Decimal(18, 2)
+  precioMayorista         Decimal?                  @db.Decimal(18, 2)
+  /// ADR-DAT-009 (OR-B4-046, stage C1): moving weighted average of what entered with a cost (purchases,
+  /// opening stock). Null until the first such entry; `costo` is the last cost.
+  costoPromedio           Decimal?                  @db.Decimal(18, 4)
+  /// D10: the price that keeps the product's markup after a new cost. A person applies or dismisses
+  /// it; the price never changes on its own. Null when there is nothing to review.
+  precioSugerido          Decimal?                  @db.Decimal(18, 2)
+  activo                  Boolean                   @default(true)
+  /// OR-B4-046: the Catálogo is what the Business publishes in its store; the panel (Mercadería) sees 100 %.
+  publicado               Boolean                   @default(false)
+  /// Featured products go first in the store. Only a published product can be featured.
+  destacado               Boolean                   @default(false)
+  /// What the customer reads on the product page (OR-B4-046 rule 12).
+  descripcion             String?
+  /// OR-B4-046 rule 9 (D9): lots with an expiry date only for products that control expiry (they
+  /// leave FEFO); the rest enter without a date and leave in arrival order (FIFO).
+  controlaVencimiento     Boolean                   @default(false)
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  stockMinimo             Decimal                   @default(0) @db.Decimal(18, 4)
+  descuentoPorcentaje     Decimal?                  @db.Decimal(5, 2)
+  familiaId               String
+  subfamiliaId            String
+  tipoId                  String
+  subtipoId               String
+  CartItem                CartItem[]
+  CompraItem              CompraItem[]
+  DevolucionClienteItem   DevolucionClienteItem[]
+  DevolucionProveedorItem DevolucionProveedorItem[]
+  Lote                    Lote[]
+  MovimientoStock         MovimientoStock[]
+  PedidoItem              PedidoItem[]
+  Presentacion            Presentacion[]
+  Empresa                 Empresa                   @relation(fields: [empresaId], references: [id])
+  Familia                 Familia                   @relation(fields: [empresaId, familiaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Subfamilia              Subfamilia                @relation(fields: [empresaId, subfamiliaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Subtipo                 Subtipo                   @relation(fields: [empresaId, subtipoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Tipo                    Tipo                      @relation(fields: [empresaId, tipoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  ProductoProveedor       ProductoProveedor[]
+  VentaItem               VentaItem[]
+  ProductoFoto            ProductoFoto[]
+  OfertaProducto          OfertaProducto[]
+
+  Favoritos CompradorFavorito[]
+
+  @@unique([empresaId, codigoInterno])
+  @@unique([empresaId, id])
+}
+
+/// OR-B4-046 §4.4 (D4, stage C3): a special price between two dates, which the customer sees as
+/// «Oferta». A percent off, or an offer price, for some products or (percent only) a whole category.
+/// It rules in the store, at the counter and in the chat, or only in the store. An offer is never
+/// deleted: it ends (`hasta`), and the lines it priced keep pointing at it.
+model Oferta {
+  id                  String           @id @default(uuid())
+  empresaId           String
+  nombre              String
+  tipo                TipoOferta
+  /// PORCENTAJE: the percent off the list price.
+  descuentoPorcentaje Decimal?         @db.Decimal(5, 2)
+  /// PRECIO: the price each product of the offer is sold at.
+  precioOferta        Decimal?         @db.Decimal(18, 2)
+  desde               DateTime
+  hasta               DateTime
+  soloTienda          Boolean          @default(false)
+  /// Ended (or cancelled before starting) by a person; the dates stay as they were set.
+  terminadaEn         DateTime?
+  /// A whole category (PORCENTAJE only); otherwise its products are in OfertaProducto.
+  familiaId           String?
+  usuarioId           String?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  Empresa             Empresa          @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Familia             Familia?         @relation(fields: [empresaId, familiaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  OfertaProducto      OfertaProducto[]
+  PedidoItem          PedidoItem[]
+  VentaItem           VentaItem[]
+
+  @@unique([empresaId, id])
+  @@index([empresaId, hasta])
+}
+
+/// The products of an offer that is not by category.
+model OfertaProducto {
+  id         String   @id @default(uuid())
+  empresaId  String
+  ofertaId   String
+  productoId String
+  createdAt  DateTime @default(now())
+  Empresa    Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  Oferta     Oferta   @relation(fields: [empresaId, ofertaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Producto   Producto @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([ofertaId, productoId])
+  @@index([productoId])
+}
+
+/// OR-B4-046 rule 12: up to 5 photos per product, for the store. The file lives on the server's
+/// volume, outside any web root (like chat files, OR-B4-037); this row says which file and in what
+/// order. The first one (lowest orden) is the photo of the product in the store's list.
+model ProductoFoto {
+  id         String   @id @default(uuid())
+  empresaId  String
+  productoId String
+  orden      Int
+  storageKey String
+  mimeType   String
+  sizeBytes  Int
+  createdAt  DateTime @default(now())
+  Empresa    Empresa  @relation(fields: [empresaId], references: [id])
+  Producto   Producto @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId, productoId, orden])
+}
+
+model ProductoProveedor {
+  id              String    @id @default(uuid())
+  empresaId       String
+  productoId      String
+  proveedorId     String
+  /// OR-B4-052 (stage D1): the supplier's own code for the product.
+  codigoProveedor String?
+  /// The last unit cost the supplier charged (updated by each reception).
+  costoUnitario   Decimal?  @db.Decimal(18, 4)
+  ultimaCompra    DateTime?
+  /// The usual supplier of the product (at most one per product); the purchase suggestion groups by it.
+  habitual        Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  Empresa         Empresa   @relation(fields: [empresaId], references: [id])
+  Producto        Producto  @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Proveedor       Proveedor @relation(fields: [empresaId, proveedorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([productoId, proveedorId])
+}
+
+model Proveedor {
+  id                  String                @id @default(uuid())
+  empresaId           String
+  nombre              String
+  email               String?
+  telefono            String?
+  direccion           String?
+  /// OR-B4-052 (stage D1): the supplier's tax and commercial data.
+  cuit                String?
+  condicionIva        CondicionIva?
+  /// Days to pay: 0 is cash, 30 is «30 días».
+  plazoPagoDias       Int?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  Compra              Compra[]
+  DevolucionProveedor DevolucionProveedor[]
+  PagoProveedor       PagoProveedor[]
+  ProductoProveedor   ProductoProveedor[]
+  Empresa             Empresa               @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, nombre])
+  @@unique([empresaId, id])
+}
+
+/// E4 — one reaction per person and message (choosing another replaces it, like WhatsApp), from a
+/// team member OR a customer, never both (check constraint Reaction_one_owner).
+model Reaction {
+  id         String   @id @default(uuid())
+  messageId  String
+  businessId String
+  userId     String?
+  customerId String?
+  emoji      String
+  createdAt  DateTime @default(now())
+  Message    Message  @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  User       User?    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  Cliente    Cliente? @relation(fields: [customerId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([messageId, userId])
+  @@unique([messageId, customerId])
+  @@index([userId, messageId])
+  @@index([businessId, messageId])
+}
+
+/// E4 — a message a team member starred (⭐): personal, only they see it in «Destacados».
+model MessageStar {
+  id         String     @id @default(uuid())
+  messageId  String
+  businessId String
+  userId     String
+  createdAt  DateTime   @default(now())
+  Message    Message    @relation(fields: [messageId, businessId], references: [id, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Membership Membership @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([messageId, userId])
+  @@index([businessId, userId, createdAt])
+}
+
+model RecepcionCompra {
+  id              String            @id @default(uuid())
+  empresaId       String
+  compraId        String
+  usuarioId       String
+  fechaRecepcion  DateTime          @default(now())
+  observaciones   String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  MovimientoStock MovimientoStock[]
+  Compra          Compra            @relation(fields: [empresaId, compraId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa         Empresa           @relation(fields: [empresaId], references: [id])
+  Usuario         Usuario           @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, id])
+}
+
+model ReglaFidelizacion {
+  id                  String         @id @default(uuid())
+  empresaId           String
+  nombre              String
+  nivelRequerido      NivelFidelidad
+  descuentoPorcentaje Decimal        @db.Decimal(5, 2)
+  marca               String?
+  cantidadMinima      Int?
+  activo              Boolean        @default(true)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  familiaId           String?
+  subfamiliaId        String?
+  tipoId              String?
+  subtipoId           String?
+  PedidoItem          PedidoItem[]
+  Empresa             Empresa        @relation(fields: [empresaId], references: [id])
+  Familia             Familia?       @relation(fields: [empresaId, familiaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Subfamilia          Subfamilia?    @relation(fields: [empresaId, subfamiliaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Subtipo             Subtipo?       @relation(fields: [empresaId, subtipoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Tipo                Tipo?          @relation(fields: [empresaId, tipoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  VentaItem           VentaItem[]
+
+  @@unique([empresaId, id])
+}
+
+model RoleCapability {
+  id                   String               @id @default(uuid())
+  roleTemplateId       String
+  capabilityDefId      String
+  createdAt            DateTime             @default(now())
+  CapabilityDefinition CapabilityDefinition @relation(fields: [capabilityDefId], references: [id])
+  RoleTemplate         RoleTemplate         @relation(fields: [roleTemplateId], references: [id], onDelete: Cascade)
+
+  @@unique([roleTemplateId, capabilityDefId])
+  @@index([roleTemplateId])
+}
+
+model RoleGrant {
+  id              String            @id @default(uuid())
+  businessId      String
+  membershipId    String            @unique
+  roleTemplateId  String
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  CapabilityGrant CapabilityGrant[]
+  Membership      Membership        @relation(fields: [businessId, membershipId], references: [businessId, id], onDelete: Cascade, onUpdate: Restrict)
+  RoleTemplate    RoleTemplate      @relation(fields: [roleTemplateId], references: [id])
+
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
+  @@unique([businessId, id])
+  @@unique([businessId, membershipId])
+  @@index([membershipId])
+}
+
+model RoleTemplate {
+  id             String           @id @default(uuid())
+  name           String           @unique
+  description    String?
+  empresaId      String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  RoleCapability RoleCapability[]
+  RoleGrant      RoleGrant[]
+}
+
+model Subfamilia {
+  id                String              @id @default(uuid())
+  empresaId         String
+  familiaId         String
+  nombre            String
+  prefijo           String              @db.Char(3)
+  activo            Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  Producto          Producto[]
+  ReglaFidelizacion ReglaFidelizacion[]
+  Empresa           Empresa             @relation(fields: [empresaId], references: [id])
+  Familia           Familia             @relation(fields: [empresaId, familiaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Tipo              Tipo[]
+
+  @@unique([familiaId, nombre])
+  @@unique([familiaId, prefijo])
+  /// ADR-DAT-020 (Fase 2 PR 4, module 3): lets references carry the business.
+  @@unique([empresaId, id])
+}
+
+model Subtipo {
+  id                String              @id @default(uuid())
+  empresaId         String
+  tipoId            String
+  nombre            String
+  prefijo           String              @db.Char(3)
+  activo            Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  Producto          Producto[]
+  ReglaFidelizacion ReglaFidelizacion[]
+  Empresa           Empresa             @relation(fields: [empresaId], references: [id])
+  Tipo              Tipo                @relation(fields: [empresaId, tipoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tipoId, nombre])
+  @@unique([tipoId, prefijo])
+  /// ADR-DAT-020 (Fase 2 PR 4, module 3): lets references carry the business.
+  @@unique([empresaId, id])
+}
+
+model Tipo {
+  id                String              @id @default(uuid())
+  empresaId         String
+  subfamiliaId      String
+  nombre            String
+  prefijo           String              @db.Char(3)
+  activo            Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  Producto          Producto[]
+  ReglaFidelizacion ReglaFidelizacion[]
+  Subtipo           Subtipo[]
+  Empresa           Empresa             @relation(fields: [empresaId], references: [id])
+  Subfamilia        Subfamilia          @relation(fields: [empresaId, subfamiliaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([subfamiliaId, nombre])
+  @@unique([subfamiliaId, prefijo])
+  /// ADR-DAT-020 (Fase 2 PR 4, module 3): lets references carry the business.
+  @@unique([empresaId, id])
+}
+
+/// OR-B4-015 / R8-INV-003 (#166): where the stock is. Every business has one main location
+/// («Principal», created with the business by a database trigger; one per business by the partial
+/// unique index "Ubicacion_una_principal_por_negocio"), and every lot is in a location. More
+/// locations and transfers between them come later (TO-BE §4.6).
+/// Deleting a whole business deletes its locations (OR-B4-050, the only exception to ADR-DAT-020
+/// D3); a location that still holds lots cannot be deleted.
+model Ubicacion {
+  id        String   @id @default(uuid())
+  empresaId String
+  nombre    String
+  principal Boolean  @default(false)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  Empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  Lote      Lote[]
+
+  @@unique([empresaId, id])
+  @@unique([empresaId, nombre])
+}
+
+model User {
+  id           String       @id @default(uuid())
+  email        String       @unique
+  nombre       String
+  passwordHash String?
+  googleId     String?      @unique
+  fotoUrl      String?
+  usuarioId    String?      @unique
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  Membership   Membership[]
+  Reaction     Reaction[]
+  Comprador    Comprador?
+}
+
+model Usuario {
+  id                                               String                   @id @default(uuid())
+  empresaId                                        String
+  nombre                                           String
+  email                                            String                   @unique
+  passwordHash                                     String?
+  activo                                           Boolean                  @default(true)
+  createdAt                                        DateTime                 @default(now())
+  updatedAt                                        DateTime                 @updatedAt
+  fotoUrl                                          String?
+  googleId                                         String?                  @unique
+  estadoLegajo                                     EstadoLegajo             @default(APROBADO)
+  rol                                              RolUsuario               @default(OWNER)
+  AperturaCaja                                     AperturaCaja[]
+  ArqueoCaja_ArqueoCaja_usuarioEntranteIdToUsuario ArqueoCaja[]             @relation("ArqueoCaja_usuarioEntranteIdToUsuario")
+  ArqueoCaja_ArqueoCaja_usuarioIdToUsuario         ArqueoCaja[]             @relation("ArqueoCaja_usuarioIdToUsuario")
+  AuditLog                                         AuditLog[]
+  Autorizacion                                     Autorizacion[]
+  CierreCaja                                       CierreCaja[]
+  Compra                                           Compra[]
+  DevolucionCliente                                DevolucionCliente[]      @relation("DevolucionCliente_creadoPorIdToUsuario")
+  DevolucionProveedor                              DevolucionProveedor[]
+  Entrega_Entrega_preparadorIdToUsuario            Entrega[]                @relation("Entrega_preparadorIdToUsuario")
+  Entrega_Entrega_repartidorIdToUsuario            Entrega[]                @relation("Entrega_repartidorIdToUsuario")
+  MfaFactor                                        MfaFactor?
+  Invitacion                                       Invitacion[]
+  Legajo                                           Legajo?
+  MovimientoCaja                                   MovimientoCaja[]
+  MovimientoStock                                  MovimientoStock[]
+  Pago                                             Pago[]
+  PagoProveedor                                    PagoProveedor[]
+  Pedido                                           Pedido[]                 @relation("PedidoToUsuario")
+  PedidosRepartidor                                Pedido[]                 @relation("PedidoRepartidor")
+  PosicionRepartidor                               PosicionRepartidor[]
+  PagoRepartidor                                   PagoRepartidor[]
+  RecepcionCompra                                  RecepcionCompra[]
+  Empresa                                          Empresa                  @relation(fields: [empresaId], references: [id])
+  UserEmpresa                                      UserEmpresa[]
+  UsuarioPermiso                                   UsuarioPermiso[]
+  PasswordResetToken                               PasswordResetToken[]
+  Venta                                            Venta[]
+  PhoneNumber                                      PhoneNumber[]
+  SMSAlert                                         SMSAlert[]
+  NotificationPreference                           NotificationPreference[]
+  NotificationDigest                               NotificationDigest[]
+  EmailPreference                                  EmailPreference?         @relation("EmailPreference_usuario")
+
+  @@unique([empresaId, id])
+}
+
+/// Notification Preferences - User notification settings and delivery preferences
+model NotificationPreference {
+  id        String @id @default(uuid())
+  usuarioId String
+  empresaId String
+
+  /// Channel settings
+  pushEnabled  Boolean @default(true)
+  emailEnabled Boolean @default(true)
+  smsEnabled   Boolean @default(false)
+
+  /// Frequency settings (per notification type)
+  orderNotifications     NotificationFrequency @default(REAL_TIME)
+  messageNotifications   NotificationFrequency @default(REAL_TIME)
+  inventoryNotifications NotificationFrequency @default(DAILY)
+  systemNotifications    NotificationFrequency @default(REAL_TIME)
+
+  /// Quiet hours (24-hour format HH:MM)
+  quietHoursEnabled Boolean @default(false)
+  quietHoursStart   String? /// "22:00"
+  quietHoursEnd     String? /// "08:00"
+
+  /// Digest settings
+  digestFrequency DigestPeriod @default(DAILY)
+  digestTime      String       @default("09:00") /// preferred send time HH:MM
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@unique([usuarioId, empresaId])
+  @@index([empresaId, usuarioId])
+}
+
+/// Notification Digest - Batched notifications sent at scheduled intervals
+model NotificationDigest {
+  id        String       @id @default(uuid())
+  usuarioId String
+  empresaId String
+  period    DigestPeriod
+  startDate DateTime
+  endDate   DateTime
+  summary   Json /// { orders: 5, messages: 12, inventory: 3 }
+  content   String /// HTML digest content
+  sentAt    DateTime?
+  openedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, usuarioId, period])
+  @@index([usuarioId, sentAt])
+}
+
+model UserEmpresa {
+  id        String   @id @default(uuid())
+  usuarioId String
+  empresaId String
+  role      String   @default("owner") // owner, admin, user, editor
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, empresaId])
+  @@index([usuarioId])
+  @@index([empresaId])
+}
+
+/// Single-use password recovery link for a staff Usuario (Figma "Recuperar contraseña").
+/// Only the SHA-256 of the token is stored; the raw token travels in the email link.
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  usuarioId String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  Usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, createdAt])
+}
+
+model UsuarioPermiso {
+  id        String   @id @default(uuid())
+  empresaId String
+  usuarioId String
+  permisoId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  Permiso   Permiso  @relation(fields: [permisoId], references: [id])
+  Usuario   Usuario  @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([usuarioId, permisoId])
+}
+
+model Venta {
+  id                 String              @id @default(uuid())
+  empresaId          String
+  usuarioId          String
+  clienteId          String?
+  canal              String
+  total              Decimal             @db.Decimal(18, 2)
+  descuento          Decimal             @default(0) @db.Decimal(18, 2)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  estado             EstadoVenta         @default(CONFIRMADA)
+  idempotencyKey     String?             @unique
+  /// OR-B4-051 (stage C4): the payment method whose discount priced this sale; it must be paid with it.
+  medioPagoDescuento String?
+  numero             Int?
+  /// OR-B4-056: the delivered order this sale was born from (null for counter sales).
+  pedidoId           String?
+  /// OR-B4-054/056: the order's delivery fee, 100 % the courier's, kept apart from `total`.
+  costoEnvio         Decimal             @default(0) @db.Decimal(18, 2)
+  AuditLog           AuditLog[]
+  Deuda              Deuda[]
+  DevolucionCliente  DevolucionCliente[]
+  Pago               Pago[]
+  Payment            Payment[]
+  Cliente            Cliente?            @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Empresa            Empresa             @relation(fields: [empresaId], references: [id])
+  Usuario            Usuario             @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Pedido             Pedido?             @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  VentaItem          VentaItem[]
+
+  @@unique([empresaId, id])
+  @@unique([empresaId, pedidoId])
+  @@index([empresaId, numero])
+}
+
+model VentaItem {
+  id                              String                  @id @default(uuid())
+  empresaId                       String
+  ventaId                         String
+  productoId                      String
+  cantidad                        Decimal                 @db.Decimal(18, 4)
+  precioUnitario                  Decimal                 @db.Decimal(18, 2)
+  descuentoItem                   Decimal                 @default(0) @db.Decimal(18, 2)
+  createdAt                       DateTime                @default(now())
+  updatedAt                       DateTime                @updatedAt
+  descuentoFidelizacionPorcentaje Decimal?                @db.Decimal(5, 2)
+  reglaFidelizacionId             String?
+  /// OR-B4-046 §4.4 (stage C3): the offer that set this line's price, if any.
+  ofertaId                        String?
+  /// OR-B4-051 (stage C4): which discount won (D5: they never add up); null on older lines.
+  origenPrecio                    OrigenPrecio?
+  Oferta                          Oferta?                 @relation(fields: [empresaId, ofertaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  DevolucionClienteItem           DevolucionClienteItem[]
+  Producto                        Producto                @relation(fields: [empresaId, productoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  ReglaFidelizacion               ReglaFidelizacion?      @relation(fields: [empresaId, reglaFidelizacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Venta                           Venta                   @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, id])
+}
+
+enum CapabilityGrantType {
+  GRANT
+  DENY
+}
+
+enum EstadoDevolucion {
+  SOLICITADA
+  AUTORIZADA
+  RECIBIDA
+  PROCESADA
+}
+
+enum EstadoReembolso {
+  PENDIENTE
+  EN_PROCESO
+  EXITO
+  FALLIDO
+  RECHAZADO
+  PENDIENTE_MANUAL
+}
+
+enum EstadoCaja {
+  CERRADA
+  ABIERTA
+  EN_ARQUEO
+}
+
+enum EstadoCompra {
+  BORRADOR
+  EMITIDA
+  RECEPCION_PARCIAL
+  RECIBIDA
+}
+
+enum EstadoLegajo {
+  PENDIENTE
+  APROBADO
+  /// OR-B4-060 — the Owner sent it back with a reason; correcting it makes it PENDIENTE again.
+  RECHAZADO
+}
+
+enum EstadoPago {
+  PENDIENTE
+  EN_PROCESO
+  APROBADO
+  RECHAZADO
+  CANCELADO
+  REEMBOLSADO_PARCIAL
+  REEMBOLSADO_TOTAL
+}
+
+/// OR-B4-055 (Owner, 2026-11-27) — a checkout: the open order (the cart, which grows freely)
+/// closed by the customer to pay it. It is never the store's order: Mercado Pago approving the
+/// payment turns it into one (pedidoId). Unpaid, it lapses after 30 minutes. The lines and prices
+/// are frozen here: they are what the customer pays.
+model CheckoutPedido {
+  id                  String         @id @default(uuid())
+  empresaId           String
+  clienteId           String
+  /// 'web' (the store) or 'messaging' (built by the business in the chat).
+  canalOrigen         String
+  estado              EstadoCheckout @default(PENDIENTE)
+  /// The priced lines: productoId, cantidad, precioUnitario, ofertaId, origenPrecio, loyalty.
+  lineas              Json
+  total               Decimal        @db.Decimal(18, 2)
+  costoEnvio          Decimal        @default(0) @db.Decimal(18, 2)
+  tipoEntrega         TipoEntrega?
+  direccionEntrega    String?
+  indicacionesEntrega String?
+  latEntrega          Float?
+  lngEntrega          Float?
+  kmEntrega           Float?
+  /// The chat it was built in, to tell the customer there and empty that cart once paid.
+  conversationId      String?
+  pedidoId            String?
+  venceAt             DateTime
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  Empresa             Empresa        @relation(fields: [empresaId], references: [id])
+  Cliente             Cliente        @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Pedido              Pedido?        @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, id])
+  @@unique([empresaId, pedidoId])
+  @@index([estado, venceAt])
+}
+
+/// OR-B4-055 (Owner, 2026-11-27) — the refund of a paid order the store did not take: rejected
+/// automatically after 3 minutes without being accepted, cancelled by the store, or cancelled by
+/// the customer before it was accepted. Kept in the database, with its attempts, so a restart
+/// loses nothing; Mercado Pago is asked again with a growing wait until it answers.
+model ReembolsoPedido {
+  id             String                @id @default(uuid())
+  empresaId      String
+  pedidoId       String
+  pagoId         String
+  monto          Decimal               @db.Decimal(18, 2)
+  /// Why the order was not taken, as the customer reads it.
+  motivo         String
+  estado         EstadoReembolsoPedido @default(PENDIENTE)
+  intentos       Int                   @default(0)
+  proximoIntento DateTime              @default(now())
+  ultimoError    String?
+  /// Mercado Pago's id of the refund, once done.
+  referenciaMp   String?
+  realizadoAt    DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  Empresa        Empresa               @relation(fields: [empresaId], references: [id])
+  Pedido         Pedido                @relation(fields: [empresaId, pedidoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Pago           Pago                  @relation(fields: [empresaId, pagoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, id])
+  @@unique([empresaId, pagoId])
+  @@index([estado, proximoIntento])
+}
+
+/// OR-B4-055: a refund waits for Mercado Pago, was done, or failed after every attempt.
+enum EstadoReembolsoPedido {
+  PENDIENTE
+  REALIZADO
+  FALLIDO
+}
+
+/// OR-B4-055: a checkout waits for its payment, was paid (it is an order now) or lapsed.
+enum EstadoCheckout {
+  PENDIENTE
+  PAGADO
+  VENCIDO
+}
+
+/// OR-B4-054: delivered by the store's courier, or picked up at the store.
+enum TipoEntrega {
+  RETIRO
+  ENVIO
+}
+
+enum EstadoPedido {
+  RECIBIDO
+  CONFIRMADO
+  EN_PREPARACION
+  LISTO
+  ASIGNADO
+  EN_CAMINO
+  ENTREGADO
+  PARCIALMENTE_ENTREGADO
+  ENTREGA_FALLIDA
+  CANCELADO
+}
+
+enum EstadoVenta {
+  CONFIRMADA
+  ANULADA
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  /// OR-B4-060 — removed from the team for good (logical delete; see Membership.bajaAt).
+  INACTIVE
+}
+
+enum MessagingAssociationType {
+  CUSTOMER
+  ORDER
+  SALE
+  PRODUCT
+  PURCHASE
+}
+
+enum MessagingConversationType {
+  DIRECT
+  GROUP
+}
+
+enum MessagingMessageType {
+  TEXT
+  IMAGE
+  FILE
+  VOICE
+  /// Paquete 1 S3: posted by the system for the Business (order and return notices).
+  SYSTEM
+}
+
+enum NivelFidelidad {
+  NUEVO
+  FRECUENTE
+  VIP
+}
+
+// Canonical Membership Roles: OWNER, ADMIN, VENDEDOR, GESTOR_DE_STOCK (AUTH-01, OR-B4-027).
+// ASISTENTE_LOCAL is a transitional alias of VENDEDOR until 2026-12-31; PROVEEDOR and
+// REPARTIDOR are not Membership Roles (OR-B4-006). Removing values needs an Owner decision.
+enum RolUsuario {
+  OWNER
+  ASISTENTE_LOCAL
+  PROVEEDOR
+  REPARTIDOR
+  ADMIN
+  VENDEDOR
+  GESTOR_DE_STOCK
+}
+
+enum TipoDocumentoLegajo {
+  ANTECEDENTES_PENALES
+  CONSTANCIA_CUIL
+}
+
+enum NotificationFrequency {
+  REAL_TIME
+  DAILY
+  WEEKLY
+  OFF
+}
+
+enum NotificationChannel {
+  PUSH
+  EMAIL
+  SMS
+}
+
+enum NotificationType {
+  ORDER
+  MESSAGE
+  INVENTORY
+  SYSTEM
+}
+
+enum DigestPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+/// OR-B4-052: the supplier's VAT condition (Argentina).
+enum CondicionIva {
+  RESPONSABLE_INSCRIPTO
+  MONOTRIBUTO
+  EXENTO
+  CONSUMIDOR_FINAL
+}
+
+/// OR-B4-051 (D5): where a line's price came from. The lowest candidate wins; only one applies.
+enum OrigenPrecio {
+  LISTA
+  DESCUENTO_PRODUCTO
+  OFERTA
+  MAYORISTA
+  MEDIO_PAGO
+  FIDELIZACION
+}
+
+/// OR-B4-046 §4.4: a percent off, or a fixed offer price.
+enum TipoOferta {
+  PORCENTAJE
+  PRECIO
+}
+
+enum UnidadBase {
+  UNIDAD
+  KILOGRAMO
+  LITRO
+  METRO
+  PACK
+  CAJA
+}
+
+enum SMSType {
+  OTP
+  ALERT
+  TRANSACTIONAL
+  BULK
+}
+
+enum SMSStatus {
+  SENT
+  DELIVERED
+  FAILED
+  PENDING
+}
+
+enum OTPPurpose {
+  LOGIN
+  PAYMENT
+  ACCOUNT_VERIFICATION
+  PASSWORD_RESET
+}
+
+model PhoneNumber {
+  id                      String    @id @default(uuid())
+  usuarioId               String?
+  clienteId               String?
+  empresaId               String
+  phoneNumber             String
+  countryCode             String    @default("+54") // Argentina by default
+  isVerified              Boolean   @default(false)
+  isPrimary               Boolean   @default(false)
+  verificationCode        String?
+  verificationCodeExpires DateTime?
+  lastUsedAt              DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  Usuario     Usuario?     @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cliente     Cliente?     @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  Empresa     Empresa      @relation(fields: [empresaId], references: [id])
+  smsLogs     SMSLog[]
+  otpSessions OTPSession[]
+  smsAlerts   SMSAlert[]
+
+  @@unique([empresaId, phoneNumber])
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
+  @@unique([empresaId, id])
+  @@index([usuarioId])
+  @@index([clienteId])
+  @@index([empresaId])
+}
+
+model OTPSession {
+  id            String     @id @default(uuid())
+  empresaId     String
+  phoneNumberId String
+  purpose       OTPPurpose
+  code          String
+  attempts      Int        @default(0)
+  maxAttempts   Int        @default(3)
+  expiresAt     DateTime
+  verifiedAt    DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  phoneNumber PhoneNumber @relation(fields: [empresaId, phoneNumberId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([phoneNumberId])
+  @@index([expiresAt])
+}
+
+model SMSLog {
+  id            String    @id @default(uuid())
+  empresaId     String
+  phoneNumberId String
+  toPhone       String    @db.VarChar(20)
+  message       String    @db.VarChar(160)
+  type          SMSType
+  status        SMSStatus @default(PENDING)
+  twilioSid     String?   @unique
+  errorCode     String?
+  errorMessage  String?
+  sentAt        DateTime  @default(now())
+  deliveredAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  phoneNumber PhoneNumber @relation(fields: [empresaId, phoneNumberId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([phoneNumberId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([twilioSid])
+}
+
+model SMSAlert {
+  id            String   @id @default(uuid())
+  empresaId     String
+  usuarioId     String?
+  clienteId     String?
+  trigger       String // "order_confirmation", "inventory_low", "payment_received", etc
+  message       String
+  isActive      Boolean  @default(true)
+  phoneNumberId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  Empresa     Empresa      @relation(fields: [empresaId], references: [id])
+  Usuario     Usuario?     @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cliente     Cliente?     @relation(fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+  PhoneNumber PhoneNumber? @relation(fields: [empresaId, phoneNumberId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId])
+  @@index([usuarioId])
+  @@index([clienteId])
+}
+
+// P8-2: Email Notifications models
+model EmailTemplate {
+  id            String    @id @default(uuid())
+  empresaId     String
+  nombre        String
+  tipo          TipoEmail @default(TRANSACCIONAL)
+  asunto        String
+  contenidoHtml String // Handlebars template: {{variable}}
+  variables     Json? // Schema: {"required": ["userId"], "optional": ["orderId"]}
+  activo        Boolean   @default(true)
+  versionActual Int       @default(1)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  Empresa       Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  EmailLog      EmailLog[]
+  EmailCampaign EmailCampaign[]
+
+  @@unique([empresaId, nombre, versionActual])
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
+  @@unique([empresaId, id])
+  @@index([empresaId, tipo, activo])
+}
+
+model EmailLog {
+  id                String    @id @default(uuid())
+  empresaId         String
+  templateId        String?
+  destinatario      String
+  asunto            String
+  contenido         String? // Rendered HTML
+  evento            String    @default("ENVIADO") // ENVIADO, ABIERTO, CLICK, REBOTE, QUEJA
+  proveedor         String    @default("RESEND") // RESEND, SENDGRID, SES
+  providerMessageId String?   @unique // Provider's message ID for tracking
+  metadata          Json? // tracking: {openedAt, clicks: [{url, clickedAt}]}
+  idReferencia      String? // orderId, ventaId, etc
+  tipoReferencia    String? // "Venta", "Pedido", "Invitacion"
+  intentos          Int       @default(1)
+  errorMensaje      String?
+  proxRetento       DateTime? // Null = no retry needed
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  Empresa       Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  EmailTemplate EmailTemplate? @relation(fields: [empresaId, templateId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId, destinatario, createdAt])
+  @@index([empresaId, tipoReferencia, idReferencia])
+  @@index([proveedor, providerMessageId])
+  @@index([proxRetento]) // For retry queries
+}
+
+model EmailPreference {
+  id                  String    @id @default(uuid())
+  empresaId           String
+  usuarioId           String?   @unique
+  clienteId           String?   @unique // For non-staff customers
+  email               String
+  categoriasOptIn     Json? // {"transaccional": true, "marketing": true, "newsletters": false}
+  frecuencia          String    @default("TODAS") // TODAS, SEMANAL, MENSUAL, NUNCA
+  suscrito            Boolean   @default(true)
+  desuscritaEn        DateTime?
+  motivoDesuscripcion String?
+  unsubscribeToken    String    @unique @db.VarChar(128) // For anonymous unsubscribe links
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  Empresa Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  Usuario Usuario? @relation("EmailPreference_usuario", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+  Cliente Cliente? @relation("EmailPreference_cliente", fields: [clienteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([empresaId, email])
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
+  @@unique([empresaId, usuarioId])
+  @@unique([clienteId, empresaId])
+  @@index([empresaId, suscrito])
+  @@index([empresaId, desuscritaEn])
+}
+
+model EmailCampaign {
+  id                    String         @id @default(uuid())
+  empresaId             String
+  templateId            String
+  nombre                String
+  descripcion           String?
+  estadio               EstadoCampaign @default(BORRADOR)
+  audiencia             String         @default("CLIENTES") // CLIENTES, USUARIOS, SUSCRIPTORES, MANUAL
+  filtroAudiencia       Json? // {status: "ACTIVO", createdAfter: "2024-01-01"}
+  programadaPara        DateTime?
+  iniciadaEn            DateTime?
+  finalizadaEn          DateTime?
+  destinatariosTotal    Int?
+  destinatariosEnviados Int            @default(0)
+  destinatariosFallidos Int            @default(0)
+  tasaApertura          Decimal?       @db.Decimal(5, 2)
+  tasaClick             Decimal?       @db.Decimal(5, 2)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  Empresa       Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  EmailTemplate EmailTemplate @relation(fields: [empresaId, templateId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId, estadio])
+  @@index([empresaId, programadaPara])
+  @@index([empresaId, iniciadaEn])
+}
+
+// P8-2: Email enums
+enum TipoEmail {
+  TRANSACCIONAL // Order confirmations, password reset, invitations
+  MARKETING // Promotions, newsletters
+  ALERTAS // Stock alerts, payment reminders
+}
+
+enum EstadoCampaign {
+  BORRADOR
+  PROGRAMADA
+  ENVIANDO
+  COMPLETADA
+  CANCELADA
+}
+
+// P11-1: Payment Gateway Models
+model Payment {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+
+  ventaId String
+  venta   Venta  @relation(fields: [empresaId, ventaId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  monto  Decimal @db.Decimal(18, 2)
+  moneda String  @default("ARS")
+
+  proveedor         String // "STRIPE" | "MERCADOPAGO"
+  providerPaymentId String @unique
+
+  estado String @default("PENDING") // "PENDING" | "COMPLETED" | "FAILED" | "CANCELLED"
+
+  metodo         String? // "CARD" | "BANK_TRANSFER" | "QR" | "WALLET"
+  ultimosDigitos String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  PaymentIntent PaymentIntent[]
+  Refund        Refund[]
+
+  /// ADR-DAT-020 (Fase 2 PR 4, module 4c): references carry the business.
+  @@unique([empresaId, id])
+  @@index([empresaId, estado])
+  @@index([ventaId])
+  @@index([empresaId, createdAt])
+}
+
+model PaymentIntent {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  paymentId String
+  payment   Payment @relation(fields: [empresaId, paymentId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  clientSecret     String @unique
+  providerIntentId String @unique
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([empresaId, expiresAt])
+  @@index([paymentId])
+}
+
+model PaymentWebhook {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+
+  tipo            String // "payment.success" | "payment.failed" | "refund.completed" | etc
+  providerEventId String @unique
+
+  payload Json
+
+  processed   Boolean   @default(false)
+  processedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([empresaId, processed])
+  @@index([empresaId, createdAt])
+}
+
+model Refund {
+  id        String  @id @default(cuid())
+  empresaId String
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+
+  paymentId String
+  payment   Payment @relation(fields: [empresaId, paymentId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  monto Decimal @db.Decimal(18, 2)
+  razon String // "CUSTOMER_REQUEST" | "MISTAKE" | "FRAUD_SUSPECTED" | "OTHER"
+
+  estado           String  @default("PENDING") // "PENDING" | "COMPLETED" | "FAILED"
+  providerRefundId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([empresaId, estado])
+  @@index([paymentId])
+}
+
+/// OR-B4-044 — second factor (TOTP app) of a staff account. One row per account that started
+/// enrolling; `confirmedAt` null = not active yet. The secret is encrypted (MFA_SECRET_KEY,
+/// AES-256-GCM); recovery codes are stored as SHA-256 hashes; `lastStep` stops a code from being
+/// used twice; 5 failed attempts lock it for 15 minutes.
+model MfaFactor {
+  id             String    @id @default(uuid())
+  usuarioId      String    @unique
+  secretEnc      String
+  confirmedAt    DateTime?
+  recoveryHashes Json      @default("[]")
+  lastStep       Int       @default(0)
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  Usuario        Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+}
+
+/// ADR-IDN-001/011 — universal buyer: one Wapsell account to buy in any business. Global
+/// identity (no tenant field, like User). Each business keeps its own Cliente linked to it.
+model Comprador {
+  id                String               @id @default(uuid())
+  email             String               @unique
+  nombre            String
+  passwordHash      String?
+  googleId          String?              @unique
+  fotoUrl           String?
+  emailVerificadoAt DateTime?
+  activo            Boolean              @default(true)
+  /// Login por rol (Owner, 2026-11-26): the same person's work account, joined once by email
+  /// (confirmed with this account's password or an email link). With it, one login offers
+  /// «comprar» or «trabajar». The buyer session never opens the panel.
+  userId            String?              @unique
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  User              User?                @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  Clientes          Cliente[]
+  Tokens            CompradorToken[]
+  Favoritos         CompradorFavorito[]
+  Direcciones       CompradorDireccion[]
+}
+
+/// OR-B4-054, fase 2b — the addresses a buyer saved («Casa», «Trabajo») to receive orders, in
+/// any store. The buyer's own list: no business column (read and written only for the buyer,
+/// through the system client, like the favorites). The point is the pin the buyer confirmed.
+model CompradorDireccion {
+  id           String    @id @default(uuid())
+  compradorId  String
+  etiqueta     String
+  direccion    String
+  indicaciones String?
+  lat          Float
+  lng          Float
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  Comprador    Comprador @relation(fields: [compradorId], references: [id], onDelete: Cascade)
+
+  @@index([compradorId])
+}
+
+/// Marketplace, step 3b (Owner, 2026-11-26) — the products a buyer marked with ♥, across every
+/// store. The buyer's own list: no business column (the product says the store), read and
+/// written only through the system client, never by a Business.
+model CompradorFavorito {
+  compradorId String
+  productoId  String
+  createdAt   DateTime  @default(now())
+  Comprador   Comprador @relation(fields: [compradorId], references: [id], onDelete: Cascade)
+  Producto    Producto  @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@id([compradorId, productoId])
+  @@index([productoId])
+}
+
+/// Marketplace, step 3b — what people search in Wapsell, per day: the words and how many times
+/// (only searches that found products). No personal data. Feeds «más buscados». Kept 90 days.
+model BusquedaDiaria {
+  dia     DateTime @db.Date
+  termino String
+  veces   Int
+
+  @@id([dia, termino])
+}
+
+/// Single-use links for a Comprador (email verification). Only the SHA-256 of the token is kept.
+model CompradorToken {
+  id          String    @id @default(uuid())
+  compradorId String
+  tokenHash   String    @unique
+  tipo        String
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+  Comprador   Comprador @relation(fields: [compradorId], references: [id], onDelete: Cascade)
+
+  @@index([compradorId, tipo])
+}
+
+/// E3 (messaging like WhatsApp) — a browser of a team member that accepted push notifications:
+/// new messages reach it with Wapsell closed. One row per browser (endpoint); keys are the
+/// browser's public ones (Web Push, RFC 8291), not secrets of Wapsell.
+/// E3 / paquete 1 F1 — a browser that accepted push: of a team member OR of a customer
+/// (CHECK «PushSubscription_one_owner»).
+model PushSubscription {
+  id         String      @id @default(uuid())
+  businessId String
+  userId     String?
+  customerId String?
+  endpoint   String
+  p256dh     String
+  auth       String
+  createdAt  DateTime    @default(now())
+  lastUsedAt DateTime?
+  Membership Membership? @relation(fields: [userId, businessId], references: [userId, businessId], onDelete: Restrict, onUpdate: Restrict)
+  Cliente    Cliente?    @relation(fields: [customerId, businessId], references: [id, empresaId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, endpoint])
+  @@index([businessId, userId])
+  @@index([businessId, customerId])
+}
+
+/// Rendimiento (Owner, 2026-11-26) — one minute of how the platform answered: requests, how
+/// long they took, errors, the chat, the API process, the server and the database. Kept 30
+/// days. Platform-wide: no business data, nothing about who did what.
+model PerformanceMinute {
+  at         DateTime @id
+  requests   Int
+  errors4xx  Int
+  errors5xx  Int
+  p50Ms      Float
+  p95Ms      Float
+  p99Ms      Float
+  maxMs      Float
+  cpuPct     Float
+  rssMb      Float
+  loopP99Ms  Float
+  load1      Float
+  memPct     Float
+  diskPct    Float
+  dbPingMs   Float
+  dbConns    Int
+  messages   Int
+  /// How long the team took to answer a customer (automatic answers do not count).
+  replyP50Ms Float?
+  replyP95Ms Float?
+  online     Int
+  pushOk     Int
+  pushFailed Int
+  /// The slowest routes of the minute: [{ ruta, cantidad, p95Ms, promedioMs, errores }].
+  routes     Json
+}
+
+/// DSM-WAPSELL-001 §12.1 (D-16) — one immutable snapshot of the design token values. Global,
+/// platform-level: no business column and no RLS; wapsell_app has no access (grants.sql), only
+/// the platform-admin path reads it. Definitions live in code (design-tokens.registry.ts).
+model DesignTokenVersion {
+  id            String                   @id @default(uuid())
+  number        Int                      @unique
+  status        DesignTokenVersionStatus
+  isBaseline    Boolean                  @default(false)
+  /// { "--action-primary": "#d97757", ... } — CSS variable name → value.
+  tokens        Json
+  cssHash       String
+  note          String?
+  /// Usuario.id of the platform admin; null for the seeded baseline.
+  createdById   String?
+  createdAt     DateTime                 @default(now())
+  publishedById String?
+  publishedAt   DateTime?
+}
+
+enum DesignTokenVersionStatus {
+  DRAFT
+  PUBLISHED
+  SUPERSEDED
+}
+
+/// OR-B4-060 stage C — a Business's roles. Starts as the 8 templates (role-templates.ts);
+/// «the Owner assigns, Wapsell designs»: role contents change only from the platform admin.
+model RolNegocio {
+  id          String              @id @default(uuid())
+  empresaId   String
+  /// Stable code, unique per Business (the 5 existing roles keep their RolUsuario name).
+  codigo      String
+  nombre      String
+  descripcion String?
+  /// The existing role whose non-permission behaviour it keeps (RolUsuario).
+  base        RolUsuario
+  /// Copied from a Wapsell template (vs designed for this Business on request).
+  plantilla   Boolean             @default(true)
+  /// Owner: cannot be edited, copied or removed.
+  fijo        Boolean             @default(false)
+  activo      Boolean             @default(true)
+  /// Logical removal (never deleted).
+  bajaAt      DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  Empresa     Empresa             @relation(fields: [empresaId], references: [id])
+  Permisos    RolNegocioPermiso[]
+
+  @@unique([empresaId, codigo])
+  @@unique([empresaId, id])
+}
+
+/// OR-B4-060 stage C — one canonical permission (canonical-permissions.ts) held by a role.
+model RolNegocioPermiso {
+  empresaId String
+  rolId     String
+  permiso   String
+  createdAt DateTime   @default(now())
+  Rol       RolNegocio @relation(fields: [empresaId, rolId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([rolId, permiso])
+  @@index([empresaId])
+}
+
+/// OR-B4-060 C3 (Owner 2026-12-03) — «Pedidos a Wapsell»: what a Business asks Wapsell to do
+/// (a role change, a new role, anything else). Wapsell answers from the platform admin.
+model PedidoWapsell {
+  id          String    @id @default(uuid())
+  empresaId   String
+  /// CAMBIO_ROL | ROL_NUEVO | OTRO
+  tipo        String
+  asunto      String
+  detalle     String
+  /// ABIERTO | EN_CURSO | RESUELTO | RECHAZADO
+  estado      String    @default("ABIERTO")
+  /// Wapsell's answer, shown to the Owner.
+  respuesta   String?
+  /// The Owner (Usuario) who asked.
+  creadoPorId String?
+  /// Who at Wapsell answered last (id + name kept as text: they are not of this Business).
+  atendidoPor String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  cerradoAt   DateTime?
+  Empresa     Empresa   @relation(fields: [empresaId], references: [id])
+
+  @@unique([empresaId, id])
+  @@index([estado, createdAt])
+}

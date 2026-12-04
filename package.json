@@ -1,33 +1,54 @@
 {
-  "name": "wapsell",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Wapsell — AI WhatsApp sales agent for premium real estate. Landing site.",
+  "name": "@otrarondamas/otrarondamas",
+  "version": "1.0.0",
+  "description": "Aplicación web SaaS para gestionar la operación comercial de Otra Roonda Más (ventas, pedidos, pagos, caja, clientes, inventario, compras, entregas, reportes y auditoría).",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint",
-    "type-check": "tsc --noEmit"
+    "dev": "npm run start:dev --workspace=@otrarondamas/api",
+    "build": "npm run build --workspace=@otrarondamas/api",
+    "lint": "npm run lint --workspace=@otrarondamas/api",
+    "test": "npm run test --workspace=@otrarondamas/api",
+    "test:parallel": "npm run test --workspace=@otrarondamas/api -- --maxWorkers=50%",
+    "test:integration:parallel": "npm run test:integration --workspace=@otrarondamas/api -- --maxWorkers=50%",
+    "test:quick": "npm run test --workspace=@otrarondamas/api -- --testPathPattern='(unit|spec)' --maxWorkers=50%",
+    "ci:analyze": "bash ./scripts/analyze-ci-metrics.sh",
+    "db:migrate": "npm run prisma:migrate --workspace=@otrarondamas/api",
+    "db:seed": "npm run prisma:seed --workspace=@otrarondamas/api",
+    "typecheck": "tsc --noEmit -p apps/api/tsconfig.build.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fmonfasani/otrarondamas.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/fmonfasani/otrarondamas/issues"
+  },
+  "homepage": "https://github.com/fmonfasani/otrarondamas#readme",
+  "workspaces": [
+    "apps/api",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@typescript-eslint/eslint-plugin": "^8.70.0",
+    "@typescript-eslint/parser": "^8.70.0",
+    "acorn-jsx": "^5.3.2",
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.6",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.9.8",
+    "prisma": "^5.22.0"
   },
   "dependencies": {
-    "next": "14.2.5",
-    "next-intl": "^4.13.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "resend": "^3.0.0",
-    "@react-email/components": "^0.0.12",
-    "@react-email/render": "^0.0.16"
-  },
-  "devDependencies": {
-    "@types/node": "^20.11.0",
-    "@types/react": "^18.3.0",
-    "@types/react-dom": "^18.3.0",
-    "autoprefixer": "^10.4.19",
-    "eslint": "^8.57.0",
-    "eslint-config-next": "14.2.5",
-    "postcss": "^8.4.39",
-    "tailwindcss": "^3.4.6",
-    "typescript": "^5.5.3"
+    "twilio": "^6.2.0"
   }
 }

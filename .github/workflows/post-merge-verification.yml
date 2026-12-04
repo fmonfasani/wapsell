@@ -1,0 +1,109 @@
+name: Post-Merge Verification
+
+on:
+  # Nightly and on demand. Each merge was already gated by B4 on the same code, so
+  # running the full suite again on every merged PR only doubled the runner time.
+  workflow_dispatch:
+  # Nightly full regression on main, quarantined suites included, so drift
+  # outside the B4 gate is caught within a day. 06:00 UTC = 03:00 ART.
+  schedule:
+    - cron: '0 6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  post-merge-verification:
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: otrarondamas
+        ports:
+          - 5500:5432
+        options: >-
+          --health-cmd "pg_isready -U user -d otrarondamas"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # DATABASE_URL, SYSTEM_DATABASE_URL and OWNER_DATABASE_URL come from the
+      # "Database roles" step (ADR-DAT-019, see b4-verification.yml).
+      JWT_SECRET: s-v1-ci-only-jwt-secret
+      GOOGLE_CLIENT_ID: s-v1-ci-only-client-id
+      GOOGLE_CLIENT_SECRET: s-v1-ci-only-client-secret
+      GOOGLE_CALLBACK_URL: http://127.0.0.1:3399/auth/google/callback
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+
+      - run: npm ci --ignore-scripts
+      - run: npm run prisma:generate --workspace=@otrarondamas/api
+      - run: npm run build --workspace=@otrarondamas/api
+      # ADR-DAT-019: the same database roles as production. Passwords are random
+      # per run (this database lives only for this job) and masked in the logs.
+      # The API and every suite use wapsell_app (DATABASE_URL) and wapsell_system
+      # (SYSTEM_DATABASE_URL); only migrations use the owner (OWNER_DATABASE_URL).
+      - name: Database roles (ADR-DAT-019)
+        env:
+          PGPASSWORD: password
+        run: |
+          db="localhost:5500/otrarondamas?schema=public"
+          for role in owner app system; do
+            pw="$(openssl rand -hex 16)"
+            echo "::add-mask::$pw"
+            export "WAPSELL_${role^^}_PW=$pw"
+          done
+          {
+            echo "DATABASE_URL=postgresql://wapsell_app:${WAPSELL_APP_PW}@${db}"
+            echo "SYSTEM_DATABASE_URL=postgresql://wapsell_system:${WAPSELL_SYSTEM_PW}@${db}"
+            echo "OWNER_DATABASE_URL=postgresql://wapsell_owner:${WAPSELL_OWNER_PW}@${db}"
+          } >> "$GITHUB_ENV"
+          psql -h localhost -p 5500 -U user -d otrarondamas -v ON_ERROR_STOP=1 -f apps/api/prisma/db-roles/roles.sql
+      - name: Migrate as the owner, then privileges
+        run: |
+          export DATABASE_URL="$OWNER_DATABASE_URL"
+          ./node_modules/.bin/prisma migrate deploy --schema apps/api/prisma/schema.prisma
+          ./node_modules/.bin/prisma db execute --schema apps/api/prisma/schema.prisma --file apps/api/prisma/db-roles/grants.sql
+      - run: npm test --workspace=@otrarondamas/api -- --maxWorkers=50%
+
+      - name: Run full integration regression suite
+        shell: bash
+        run: |
+          cd apps/api
+
+          mapfile -t test_files < <(
+            find test/integration -maxdepth 1 -type f \( -name 's-v1-*.integration-spec.ts' -o -name 'fs-1a-*.integration-spec.ts' -o -name 'p*.integration-spec.ts' -o -name 'c5b-*.integration-spec.ts' -o -name 'b3-*.integration-spec.ts' -o -name 'f*.integration-spec.ts' -o -name 'tenant-isolation.integration-spec.ts' -o -name '*-participation.integration-spec.ts' -o -name 'store-*.integration-spec.ts' \) | sort
+          )
+
+          if [ ! -f test/integration/tenant-isolation.integration-spec.ts ]; then
+            echo "Required tenant isolation regression test is missing."
+            exit 1
+          fi
+
+          if [ ! -f test/integration/b3-tenant-isolation.integration-spec.ts ]; then
+            echo "Required B3 tenant isolation regression test is missing."
+            exit 1
+          fi
+
+          if [ "${#test_files[@]}" -eq 0 ]; then
+            echo "No integration tests found."
+            exit 1
+          fi
+
+          printf 'Running %d integration test files (post-merge full regression):\n' "${#test_files[@]}"
+          printf '  %s\n' "${test_files[@]}"
+
+          npm run test:integration -- --maxWorkers=2 --workerIdleMemoryLimit=512MB "${test_files[@]}"

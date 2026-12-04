@@ -1,0 +1,388 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { MembershipStatus } from '@prisma/client';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import { BusinessContextService } from '../business-context/business-context.service';
+import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { hasCanonicalPermission } from '../authorization/canonical-permissions';
+import { recordAudit } from '../auditoria/audit-catalog';
+import { grantRefusal } from './role-grants';
+import { INVITABLE_ROLES } from '../invitations/dto/create-invitation.dto';
+
+export type AssignableRole = (typeof INVITABLE_ROLES)[number];
+
+type ScopedDb = ReturnType<CompanyScopedPrismaService['forCompany']>;
+type Tx = Parameters<Parameters<ScopedDb['$transaction']>[0]>[0];
+type Member = Awaited<ReturnType<TeamManagementService['target']>>;
+
+/** Deliveries handed to a courier that have not left yet: they can go to someone else. */
+const HANDED_OVER = ['ASIGNADO'] as const;
+/** Deliveries already on the street: the goods are with that person, they stay with them. */
+const ON_THE_WAY = ['EN_CAMINO'] as const;
+
+/**
+ * Team management, stage A (OR-B4-060): change a person's role and hand their pending work
+ * (customer chats, deliveries not yet on the way) to someone else. USERS_MANAGE (Owner and
+ * Admin); only the Owner touches an Admin or an Owner, nobody changes their own role, and the
+ * Owner role is never given or taken here, so a Business always keeps its Owner. Every check
+ * reads the role from the database, so a change applies on the person's next request.
+ */
+@Injectable()
+export class TeamManagementService {
+  constructor(
+    private readonly prismaFactory: CompanyScopedPrismaService,
+    private readonly businessContext: BusinessContextService,
+  ) {}
+
+  private async managerContext(auth: AuthenticatedUser) {
+    const context = await this.businessContext.resolveForAuthenticatedUser(auth);
+    if (!hasCanonicalPermission(context.role, 'USERS_MANAGE')) {
+      throw new ForbiddenException('Requiere el permiso USERS_MANAGE para gestionar el equipo');
+    }
+    return context;
+  }
+
+  /** The acting manager, as grantRefusal needs them (role + Owner's delegation). */
+  private async granter(context: {
+    businessId: string;
+    membershipId: string | null;
+    role: string | null;
+  }) {
+    const own = context.membershipId
+      ? await this.prismaFactory.forCompany(context.businessId).membership.findFirst({
+          where: { id: context.membershipId, businessId: context.businessId },
+          select: { asignaRoles: true },
+        })
+      : null;
+    return { role: context.role ?? '', asignaRoles: own?.asignaRoles ?? false };
+  }
+
+  /**
+   * OR-B4-060 C2 — the Owner lets an Administrador assign (lesser) roles, or takes it back.
+   * Only the Owner; only on an active Administrador; audited (EQUIPO_DELEGACION_ROLES).
+   */
+  async setRoleDelegation(auth: AuthenticatedUser, membershipId: string, asignaRoles: boolean) {
+    const context = await this.managerContext(auth);
+    if (context.role !== 'OWNER') {
+      throw new ForbiddenException('Solo el Owner habilita a un Administrador para asignar roles');
+    }
+    const member = await this.target(context.businessId, membershipId);
+    if (member.role !== 'ADMIN') {
+      throw new BadRequestException('Solo un Administrador puede asignar roles');
+    }
+    if (member.status !== MembershipStatus.ACTIVE) {
+      throw new ConflictException('Esa persona no tiene acceso activo');
+    }
+    const db = this.prismaFactory.forCompany(context.businessId);
+    return db.$transaction(async (tx) => {
+      const changed = await tx.membership.updateMany({
+        where: { id: member.id, businessId: context.businessId, role: 'ADMIN' },
+        data: { asignaRoles },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('La persona cambió mientras la editabas; recargá');
+      }
+      await recordAudit(tx, context.businessId, auth.id, {
+        accion: 'EQUIPO_DELEGACION_ROLES',
+        entidad: 'Membership',
+        entidadId: member.id,
+        despues: { nombre: member.User.nombre, asignaRoles },
+      });
+      return { membershipId: member.id, asignaRoles };
+    });
+  }
+
+  private async target(businessId: string, membershipId: string) {
+    const db = this.prismaFactory.forCompany(businessId);
+    const member = await db.membership.findFirst({
+      where: { id: membershipId, businessId },
+      select: {
+        id: true,
+        userId: true,
+        role: true,
+        status: true,
+        User: { select: { nombre: true, email: true, usuarioId: true } },
+      },
+    });
+    if (!member) throw new NotFoundException('Esa persona no es parte del equipo');
+    return member;
+  }
+
+  /** Changes the role of a team member (never to or from Owner). */
+  async changeRole(auth: AuthenticatedUser, membershipId: string, role: AssignableRole) {
+    const context = await this.managerContext(auth);
+    if (!(INVITABLE_ROLES as readonly string[]).includes(role)) {
+      throw new BadRequestException('Ese rol no se puede asignar desde el equipo');
+    }
+    const member = await this.target(context.businessId, membershipId);
+    if (member.id === context.membershipId) {
+      throw new ConflictException('No podés cambiar tu propio rol');
+    }
+    if (member.role === 'OWNER') {
+      throw new ForbiddenException('El rol del Owner no se cambia desde el equipo');
+    }
+    // OR-B4-060 C2: the Owner, or an Administrador the Owner let assign (lesser roles only).
+    const refusal = grantRefusal(await this.granter(context), role);
+    if (refusal) throw new ForbiddenException(refusal);
+    if (member.role === 'ADMIN' && context.role !== 'OWNER') {
+      throw new ForbiddenException('Solo el Owner quita el rol de Administrador');
+    }
+    if (member.role === role) {
+      throw new ConflictException('Esa persona ya tiene ese rol');
+    }
+    const db = this.prismaFactory.forCompany(context.businessId);
+    await db.$transaction(async (tx) => {
+      // Compare-and-set: a concurrent change of the same person loses with a conflict.
+      const changed = await tx.membership.updateMany({
+        where: { id: member.id, businessId: context.businessId, role: member.role },
+        // Whoever stops being Administrador loses the delegation to assign roles.
+        data: role === 'ADMIN' ? { role } : { role, asignaRoles: false },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException(
+          'El rol cambió mientras lo editabas; recargá e intentá de nuevo',
+        );
+      }
+      // The legacy account mirrors the role, as on activation (invitations.service).
+      if (member.User.usuarioId) {
+        await tx.usuario.updateMany({
+          where: { id: member.User.usuarioId, empresaId: context.businessId },
+          data: { rol: role },
+        });
+        await tx.userEmpresa.updateMany({
+          where: { usuarioId: member.User.usuarioId, empresaId: context.businessId },
+          data: { role: role === 'ADMIN' ? 'admin' : 'user' },
+        });
+      }
+      await recordAudit(tx, context.businessId, auth.id, {
+        accion: 'EQUIPO_ROL_CAMBIADO',
+        entidad: 'Membership',
+        entidadId: member.id,
+        antes: { nombre: member.User.nombre, rol: member.role },
+        despues: { nombre: member.User.nombre, email: member.User.email, rol: role },
+      });
+    });
+    return { membershipId: member.id, role };
+  }
+
+  /** What a person still has in their hands: chats assigned to them and deliveries. */
+  async pending(auth: AuthenticatedUser, membershipId: string) {
+    const context = await this.managerContext(auth);
+    const member = await this.target(context.businessId, membershipId);
+    const db = this.prismaFactory.forCompany(context.businessId);
+    const usuarioId = member.User.usuarioId;
+    const [chats, handed, onTheWay] = await Promise.all([
+      db.conversation.count({
+        where: { businessId: context.businessId, assignedUserId: member.userId },
+      }),
+      usuarioId
+        ? db.pedido.count({ where: { repartidorId: usuarioId, estado: { in: [...HANDED_OVER] } } })
+        : 0,
+      usuarioId
+        ? db.pedido.count({ where: { repartidorId: usuarioId, estado: { in: [...ON_THE_WAY] } } })
+        : 0,
+    ]);
+    return { chats, entregas: handed, entregasEnCamino: onTheWay };
+  }
+
+  /**
+   * Hands a person's assigned chats and their deliveries not yet on the way to another active
+   * team member. Deliveries already on the way stay: the goods are with that person.
+   */
+  async handOver(auth: AuthenticatedUser, membershipId: string, toMembershipId: string) {
+    const context = await this.managerContext(auth);
+    if (membershipId === toMembershipId) {
+      throw new BadRequestException('Elegí a otra persona para el traspaso');
+    }
+    const from = await this.target(context.businessId, membershipId);
+    if (from.role === 'OWNER' && context.role !== 'OWNER') {
+      throw new ForbiddenException('Solo el Owner gestiona el trabajo de un Owner');
+    }
+    const to = await this.target(context.businessId, toMembershipId);
+    if (to.status !== MembershipStatus.ACTIVE) {
+      throw new BadRequestException('El traspaso va a alguien con acceso activo');
+    }
+    const db = this.prismaFactory.forCompany(context.businessId);
+    return db.$transaction((tx) => this.moveWork(tx, context.businessId, auth.id, from, to));
+  }
+
+  /**
+   * Moves the assigned chats and the deliveries not yet on the way from one person to another,
+   * inside the caller's transaction, and audits it (EQUIPO_TRASPASO).
+   */
+  private async moveWork(tx: Tx, businessId: string, actorId: string, from: Member, to: Member) {
+    const context = { businessId };
+    const auth = { id: actorId };
+    const fromUsuario = from.User.usuarioId;
+    const toUsuario = to.User.usuarioId;
+    const conversations = await tx.conversation.findMany({
+      where: { businessId: context.businessId, assignedUserId: from.userId },
+      select: { id: true, createdAt: true },
+    });
+    for (const conversation of conversations) {
+      const present = await tx.conversationParticipant.findFirst({
+        where: {
+          conversationId: conversation.id,
+          businessId: context.businessId,
+          userId: to.userId,
+          leftAt: null,
+          removedAt: null,
+        },
+        select: { id: true },
+      });
+      if (!present) {
+        await tx.conversationParticipant.create({
+          data: {
+            conversationId: conversation.id,
+            businessId: context.businessId,
+            userId: to.userId,
+            // The whole history, like the person who had the chat before (inbox.service).
+            joinedAt: conversation.createdAt,
+          },
+        });
+      }
+      // The previous person leaves the chat unless they read every chat anyway.
+      if (!hasCanonicalPermission(from.role, 'MESSAGING_MANAGE')) {
+        await tx.conversationParticipant.updateMany({
+          where: {
+            conversationId: conversation.id,
+            businessId: context.businessId,
+            userId: from.userId,
+            isAdmin: false,
+            leftAt: null,
+            removedAt: null,
+          },
+          data: { removedAt: new Date() },
+        });
+      }
+    }
+    if (conversations.length) {
+      await tx.conversation.updateMany({
+        where: { businessId: context.businessId, assignedUserId: from.userId },
+        data: { assignedUserId: to.userId, assignedAt: new Date() },
+      });
+    }
+
+    let deliveries = 0;
+    if (fromUsuario) {
+      const waiting = await tx.pedido.count({
+        where: { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } },
+      });
+      if (waiting) {
+        const courier = toUsuario
+          ? await tx.usuario.findFirst({
+              where: { id: toUsuario, activo: true, estadoLegajo: 'APROBADO' },
+              select: { id: true },
+            })
+          : null;
+        if (!courier) {
+          throw new BadRequestException(
+            'Esa persona todavía no puede llevar pedidos (su legajo no está aprobado)',
+          );
+        }
+        const result = await tx.pedido.updateMany({
+          where: { repartidorId: fromUsuario, estado: { in: [...HANDED_OVER] } },
+          data: { repartidorId: courier.id },
+        });
+        deliveries = result.count;
+      }
+    }
+
+    await recordAudit(tx, context.businessId, auth.id, {
+      accion: 'EQUIPO_TRASPASO',
+      entidad: 'Membership',
+      entidadId: from.id,
+      antes: { nombre: from.User.nombre },
+      despues: {
+        a: to.User.nombre,
+        chats: conversations.length,
+        entregas: deliveries,
+      },
+    });
+    return { chats: conversations.length, entregas: deliveries };
+  }
+
+  /**
+   * OR-B4-060 — removes a person from the team for good (logical: the Membership becomes
+   * INACTIVE with the date, the account stops working, the history stays). Their pending work
+   * goes to `toMembershipId` first; with deliveries already on the way it waits until they end.
+   * Never an Owner, never yourself; only the Owner removes an Admin. Not reversible from here.
+   */
+  async remove(auth: AuthenticatedUser, membershipId: string, toMembershipId?: string) {
+    const context = await this.managerContext(auth);
+    const from = await this.target(context.businessId, membershipId);
+    if (from.id === context.membershipId) {
+      throw new ConflictException('No podés darte de baja a vos mismo');
+    }
+    if (from.role === 'OWNER') {
+      throw new ForbiddenException('Al Owner no se lo da de baja desde el equipo');
+    }
+    if (from.role === 'ADMIN' && context.role !== 'OWNER') {
+      throw new ForbiddenException('Solo el Owner da de baja a un Administrador');
+    }
+    if (from.status === MembershipStatus.INACTIVE) {
+      throw new ConflictException('Esa persona ya fue dada de baja');
+    }
+    const pending = await this.pending(auth, membershipId);
+    if (pending.entregasEnCamino > 0) {
+      throw new ConflictException(
+        `Tiene ${pending.entregasEnCamino} ${pending.entregasEnCamino === 1 ? 'entrega' : 'entregas'} en camino: esperá a que termine antes de darla de baja`,
+      );
+    }
+    const hasWork = pending.chats > 0 || pending.entregas > 0;
+    if (hasWork && !toMembershipId) {
+      throw new ConflictException(
+        'Tiene chats o entregas pendientes: elegí a quién se los pasás antes de darla de baja',
+      );
+    }
+    let to: Member | null = null;
+    if (hasWork && toMembershipId) {
+      if (toMembershipId === membershipId) {
+        throw new BadRequestException('Elegí a otra persona para el traspaso');
+      }
+      to = await this.target(context.businessId, toMembershipId);
+      if (to.status !== MembershipStatus.ACTIVE) {
+        throw new BadRequestException('El traspaso va a alguien con acceso activo');
+      }
+    }
+    const db = this.prismaFactory.forCompany(context.businessId);
+    return db.$transaction(async (tx) => {
+      const moved = to
+        ? await this.moveWork(tx, context.businessId, auth.id, from, to)
+        : { chats: 0, entregas: 0 };
+      const changed = await tx.membership.updateMany({
+        where: { id: from.id, businessId: context.businessId, status: from.status },
+        data: { status: MembershipStatus.INACTIVE, bajaAt: new Date() },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('La persona cambió mientras la dabas de baja; recargá');
+      }
+      // The legacy account stops working too (PermissionsGuard refuses inactive accounts).
+      if (from.User.usuarioId) {
+        await tx.usuario.updateMany({
+          where: { id: from.User.usuarioId, empresaId: context.businessId },
+          data: { activo: false },
+        });
+      }
+      await recordAudit(tx, context.businessId, auth.id, {
+        accion: 'EQUIPO_BAJA',
+        entidad: 'Membership',
+        entidadId: from.id,
+        antes: { nombre: from.User.nombre, rol: from.role, estado: from.status },
+        despues: {
+          nombre: from.User.nombre,
+          email: from.User.email,
+          estado: 'INACTIVE',
+          traspasoA: to?.User.nombre ?? null,
+          ...moved,
+        },
+      });
+      return { membershipId: from.id, status: 'INACTIVE' as const, ...moved };
+    });
+  }
+}
