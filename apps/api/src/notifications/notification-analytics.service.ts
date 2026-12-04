@@ -234,10 +234,10 @@ export class NotificationAnalyticsService {
       { channel: 'push' as const, count: pushCount },
       { channel: 'email' as const, count: emailCount },
       { channel: 'sms' as const, count: smsCount },
-    ].reduce(
-      (current, candidate) => (candidate.count > current.count ? candidate : current),
-      { channel: 'push' as const, count: pushCount },
-    ).channel;
+    ].reduce((current, candidate) => (candidate.count > current.count ? candidate : current), {
+      channel: 'push' as const,
+      count: pushCount,
+    }).channel;
 
     return {
       empresaId,
