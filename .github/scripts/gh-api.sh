@@ -45,27 +45,29 @@ gh_get() {
   done
 }
 
-# run_state WORKFLOW_PATH SHA → "missing" or "<status>:<conclusion>#<run id>" of the newest
-# push run of that workflow file for exactly that commit on main in this repository.
+# run_state WORKFLOW_PATH SHA [EVENT] [BRANCH]
+# → "missing" or "<status>:<conclusion>#<run id>" for the newest matching run.
+# EVENT and BRANCH default to push/main to preserve existing deployment callers.
 run_state() {
-  local wf="$1" sha="$2" json
+  local wf="$1" sha="$2" event="${3:-push}" branch="${4:-main}" json
   json="$(gh_get "repos/$GITHUB_REPOSITORY/actions/runs" \
-    -f head_sha="$sha" -f event=push -f branch=main -f per_page=100)" || return $?
-  jq -r --arg p "$wf" --arg s "$sha" --arg r "$GITHUB_REPOSITORY" '
+    -f head_sha="$sha" -f event="$event" -f branch="$branch" -f per_page=100)" || return $?
+  jq -r --arg p "$wf" --arg s "$sha" --arg e "$event" --arg b "$branch" --arg r "$GITHUB_REPOSITORY" '
     [.workflow_runs[]
-      | select(.path == $p and .head_sha == $s and .event == "push"
-               and .head_branch == "main" and .repository.full_name == $r)]
+      | select(.path == $p and .head_sha == $s and .event == $e
+               and .head_branch == $b and .repository.full_name == $r)]
     | sort_by(.created_at, .run_attempt)
     | if length == 0 then "missing"
       else (.[-1] | "\(.status):\(.conclusion // "")#\(.id)") end' <<<"$json"
 }
 
-# wait_for_run WORKFLOW_PATH SHA DEADLINE_SECONDS → 0 when that run succeeded.
-# Polls every GH_POLL_INTERVAL seconds (default 20) until a final state or the deadline.
+# wait_for_run WORKFLOW_PATH SHA DEADLINE_SECONDS [EVENT] [BRANCH]
+# → 0 when that matching run succeeds. Polls every GH_POLL_INTERVAL seconds (default 20).
 wait_for_run() {
-  local wf="$1" sha="$2" deadline=$(( SECONDS + $3 )) state rc
+  local wf="$1" sha="$2" deadline=$(( SECONDS + $3 ))
+  local event="${4:-push}" branch="${5:-main}" state rc
   while :; do
-    state="$(run_state "$wf" "$sha")" || {
+    state="$(run_state "$wf" "$sha" "$event" "$branch")" || {
       rc=$?
       echo "::error::Cannot read runs of $wf (exit $rc)"
       return "$rc"
