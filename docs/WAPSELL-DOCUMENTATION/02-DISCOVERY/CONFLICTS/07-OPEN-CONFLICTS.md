@@ -1,4 +1,5 @@
-# Open Conflicts
+# Open Conflicts
+
 
 > ## RECONCILED 2026-09-28 — **EMPTY (GRF-05: duplicate numbering)**
 >
