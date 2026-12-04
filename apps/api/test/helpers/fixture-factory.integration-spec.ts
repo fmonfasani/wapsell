@@ -216,7 +216,7 @@ describe('FixtureFactory', () => {
       const usuario = await factory.createUsuario(tenant.id, {
         nombre: 'John Doe',
         email: 'john@example.com',
-        passwordHash: customHash
+        passwordHash: customHash,
       });
 
       expect(usuario.nombre).toBe('John Doe');

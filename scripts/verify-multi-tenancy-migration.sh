@@ -80,7 +80,7 @@ print_section "Checking database..."
 cd "$API_DIR"
 
 # Check if Prisma client can connect
-if $PRISMA db execute --stdin <<EOF 2>/dev/null | grep -q '"UserEmpresa"'
+if "$PRISMA" db execute --stdin <<EOF 2>/dev/null | grep -q '"UserEmpresa"'
 SELECT table_name FROM information_schema.tables WHERE table_name = 'UserEmpresa';
 EOF
 then
@@ -93,7 +93,7 @@ fi
 print_section "Checking data integrity..."
 
 # Get count of UserEmpresa records
-UE_COUNT=$($PRISMA db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
+UE_COUNT=$("$PRISMA" db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
 SELECT COUNT(*) as count FROM "UserEmpresa";
 EOF
 )
@@ -105,7 +105,7 @@ else
 fi
 
 # Check for users without corresponding UserEmpresa
-ORPHANED=$($PRISMA db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
+ORPHANED=$("$PRISMA" db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
 SELECT COUNT(*) FROM "Usuario" u
 WHERE u."empresaId" IS NOT NULL
 AND NOT EXISTS (
@@ -122,7 +122,7 @@ else
 fi
 
 # Check for duplicates
-DUPLICATES=$($PRISMA db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
+DUPLICATES=$("$PRISMA" db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
 SELECT COUNT(*) FROM (
   SELECT "usuarioId", "empresaId", COUNT(*) as cnt
   FROM "UserEmpresa"
@@ -142,7 +142,7 @@ fi
 # Check indexes
 print_section "Checking indexes..."
 
-HAS_INDEXES=$($PRISMA db execute --stdin 2>/dev/null <<EOF | grep -c "UserEmpresa"
+HAS_INDEXES=$("$PRISMA" db execute --stdin 2>/dev/null <<EOF | grep -c "UserEmpresa"
 SELECT indexname FROM pg_indexes WHERE tablename = 'UserEmpresa';
 EOF
 )
