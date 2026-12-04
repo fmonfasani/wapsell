@@ -42,6 +42,7 @@ desktop.ini
 
 # Test / coverage
 coverage/
+**/.cache/
 .pytest_cache/
 
 # Fuentes de catálogo sin procesar: son binarios pesados de proveedores,
