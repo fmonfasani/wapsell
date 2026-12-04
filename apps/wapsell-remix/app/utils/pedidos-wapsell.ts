@@ -43,7 +43,8 @@ export function nextStates(estado: string): string[] {
 
 /** Validates the Owner's form before calling the API (same limits as the DTO). */
 export function pedidoFrom(form: FormData) {
-  const tipo = String(form.get('tipo') ?? '');
+  const tipoValue = form.get('tipo');
+  const tipo = typeof tipoValue === 'string' ? tipoValue : '';
   const asunto = String(form.get('asunto') ?? '').trim();
   const detalle = String(form.get('detalle') ?? '').trim();
   if (!PEDIDO_TIPOS.some((t) => t.value === tipo))

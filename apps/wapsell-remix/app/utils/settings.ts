@@ -20,12 +20,18 @@ export type Business = {
   puedeEditarPrecios?: boolean;
 };
 
+/** FormData fields may also contain File values; accept only textual entries. */
+function formString(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === 'string' ? value : '';
+}
+
 /** Reads the two payment-method discounts (0 to 50 %, empty is 0). */
 export function paymentDiscountsFrom(
   form: FormData,
 ): { ok: true; body: { descuentoEfectivo: number; descuentoTransferencia: number } } | { ok: false; message: string } {
   const read = (name: string) => {
-    const raw = String(form.get(name) ?? '').replace('%', '').replace(',', '.').trim();
+    const raw = formString(form, name).replace('%', '').replace(',', '.').trim();
     if (raw === '') return 0;
     const n = Number(raw);
     return Number.isFinite(n) && n >= 0 && n <= 50 ? Math.round(n * 100) / 100 : null;
@@ -56,9 +62,9 @@ export const CONTACT_FIELDS = [
 
 /** The new password, checked like the API does before sending it. */
 export function passwordChangeFrom(form: FormData): { ok: true; actual: string; nueva: string } | { ok: false; message: string } {
-  const actual = String(form.get('actual') ?? '');
-  const nueva = String(form.get('nueva') ?? '');
-  const repetida = String(form.get('repetida') ?? '');
+  const actual = formString(form, 'actual');
+  const nueva = formString(form, 'nueva');
+  const repetida = formString(form, 'repetida');
   if (!actual) return { ok: false, message: 'Escribí tu contraseña actual.' };
   if (nueva.length < MIN_PASSWORD_LENGTH) return { ok: false, message: `La contraseña nueva tiene que tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` };
   if (nueva !== repetida) return { ok: false, message: 'Las dos contraseñas nuevas no coinciden.' };
@@ -73,10 +79,10 @@ export function passwordChangeFrom(form: FormData): { ok: true; actual: string; 
 export function businessFrom(
   form: FormData,
 ): { ok: true; data: Record<string, string | boolean> } | { ok: false; message: string } {
-  const nombre = String(form.get('nombre') ?? '').trim();
+  const nombre = formString(form, 'nombre').trim();
   if (nombre.length < 2) return { ok: false, message: 'El nombre del negocio tiene que tener al menos 2 letras.' };
   const data: Record<string, string | boolean> = { nombre };
-  for (const f of CONTACT_FIELDS) data[f.name] = String(form.get(f.name) ?? '').trim().slice(0, f.max);
+  for (const f of CONTACT_FIELDS) data[f.name] = formString(form, f.name).trim().slice(0, f.max);
   data.ocultarSinStock = form.get('ocultarSinStock') === 'true';
   data.enExplorador = form.get('enExplorador') === 'true';
   return { ok: true, data };

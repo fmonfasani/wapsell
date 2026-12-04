@@ -7,8 +7,8 @@ export type TeamMember = {
   nombre: string;
   email: string;
   role: string;
-  status: 'ACTIVE' | 'SUSPENDED' | 'INACTIVE' | string;
-  estadoLegajo: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | string | null;
+  status: string;
+  estadoLegajo: string | null;
   since: string;
   /** OR-B4-060: when the person was removed from the team (status INACTIVE). */
   bajaAt?: string | null;
