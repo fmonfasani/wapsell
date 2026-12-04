@@ -136,4 +136,7 @@ async function backfillRoleGrants() {
   }
 }
 
-backfillRoleGrants();
+void backfillRoleGrants().catch((error: unknown) => {
+  console.error('Backfill process failed:', error);
+  process.exitCode = 1;
+});

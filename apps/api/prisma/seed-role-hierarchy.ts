@@ -245,4 +245,7 @@ async function seed() {
   }
 }
 
-seed();
+void seed().catch((error: unknown) => {
+  console.error('Role hierarchy seed process failed:', error);
+  process.exitCode = 1;
+});

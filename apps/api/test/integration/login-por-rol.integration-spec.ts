@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -20,6 +20,7 @@ describe('Login por rol — unir la cuenta de trabajo con la de cliente', () => 
   let prisma: PrismaService;
   let server: ChildProcess;
   let suffix: number;
+  let customerPassword: string;
   let company: { id: string };
   const people: Record<string, { usuarioId: string; userId: string; email: string; auth: string }> =
     {};
@@ -52,6 +53,7 @@ describe('Login por rol — unir la cuenta de trabajo con la de cliente', () => 
     prisma = new PrismaService();
     await prisma.$connect();
     suffix = Date.now();
+    customerPassword = randomUUID();
     company = await prisma.empresa.create({
       data: { nombre: `Rol ${suffix}`, slug: `rol-${suffix}`, configuracion: {} },
       select: { id: true },
@@ -62,7 +64,7 @@ describe('Login por rol — unir la cuenta de trabajo con la de cliente', () => 
       data: {
         email: people.conclave.email,
         nombre: 'Cliente',
-        passwordHash: await bcrypt.hash('clave-cliente-1', 4),
+        passwordHash: await bcrypt.hash(customerPassword, 4),
         emailVerificadoAt: new Date(),
       },
     });
@@ -80,7 +82,7 @@ describe('Login por rol — unir la cuenta de trabajo con la de cliente', () => 
       data: {
         email: people.tomada.email,
         nombre: 'Intruso',
-        passwordHash: await bcrypt.hash('x', 4),
+        passwordHash: await bcrypt.hash(randomUUID(), 4),
       },
     });
     server = spawnApi({ PORT });
@@ -132,7 +134,7 @@ describe('Login por rol — unir la cuenta de trabajo con la de cliente', () => 
     await request(BASE)
       .post('/auth/comprador/vinculo/clave')
       .set('Authorization', people.conclave.auth)
-      .send({ password: 'mal' })
+      .send({ password: randomUUID() })
       .expect(401);
     await request(BASE)
       .post('/auth/comprador/vinculo/crear')
@@ -141,7 +143,7 @@ describe('Login por rol — unir la cuenta de trabajo con la de cliente', () => 
     const ok = await request(BASE)
       .post('/auth/comprador/vinculo/clave')
       .set('Authorization', people.conclave.auth)
-      .send({ password: 'clave-cliente-1' })
+      .send({ password: customerPassword })
       .expect(200);
     expect(ok.body.comprador.email).toBe(people.conclave.email);
     expect((await status('conclave').expect(200)).body.estado).toBe('unida');
@@ -150,12 +152,12 @@ describe('Login por rol — unir la cuenta de trabajo con la de cliente', () => 
       await request(BASE)
         .post('/auth/comprador/vinculo/clave')
         .set('Authorization', people.otra.auth)
-        .send({ password: 'x' });
+        .send({ password: randomUUID() });
     }
     await request(BASE)
       .post('/auth/comprador/vinculo/clave')
       .set('Authorization', people.otra.auth)
-      .send({ password: 'x' })
+      .send({ password: randomUUID() })
       .expect(429);
   });
 

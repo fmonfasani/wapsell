@@ -29,4 +29,7 @@ async function verify() {
   }
 }
 
-verify();
+void verify().catch((error: unknown) => {
+  console.error('Schema verification failed unexpectedly:', error);
+  process.exitCode = 1;
+});

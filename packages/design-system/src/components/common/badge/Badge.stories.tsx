@@ -104,7 +104,7 @@ export const Pending: Story = {
   },
 };
 
-export const Error: Story = {
+export const ErrorState: Story = {
   args: {
     variant: 'danger',
     children: 'Error',

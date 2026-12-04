@@ -173,8 +173,9 @@ export class NotificationAnalyticsService {
       byChannel[record.channel]++;
     }
 
-    const preferredChannel = Object.entries(byChannel).reduce((a, b) =>
-      b[1] > a[1] ? b : a,
+    const preferredChannel = Object.entries(byChannel).reduce(
+      (current, candidate) => (candidate[1] > current[1] ? candidate : current),
+      ['push', 0] as [string, number],
     )[0] as 'push' | 'email' | 'sms' | null;
 
     const lastInteraction = userRecords.length
@@ -230,10 +231,13 @@ export class NotificationAnalyticsService {
     const smsCount = preferences.filter((p) => p.smsEnabled).length;
 
     const mostUsedChannel = [
-      { channel: 'push', count: pushCount },
-      { channel: 'email', count: emailCount },
-      { channel: 'sms', count: smsCount },
-    ].reduce((a, b) => (b.count > a.count ? b : a)).channel as 'push' | 'email' | 'sms';
+      { channel: 'push' as const, count: pushCount },
+      { channel: 'email' as const, count: emailCount },
+      { channel: 'sms' as const, count: smsCount },
+    ].reduce(
+      (current, candidate) => (candidate.count > current.count ? candidate : current),
+      { channel: 'push' as const, count: pushCount },
+    ).channel;
 
     return {
       empresaId,

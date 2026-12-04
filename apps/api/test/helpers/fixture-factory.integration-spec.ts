@@ -9,6 +9,7 @@
  * - FK relationships are preserved
  */
 
+import { randomUUID } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { FixtureFactory } from './fixture-factory';
@@ -211,15 +212,16 @@ describe('FixtureFactory', () => {
 
     it('accepts field overrides', async () => {
       const tenant = await factory.createTenant();
+      const customHash = randomUUID();
       const usuario = await factory.createUsuario(tenant.id, {
         nombre: 'John Doe',
         email: 'john@example.com',
-        passwordHash: 'custom-hash',
+        passwordHash: customHash
       });
 
       expect(usuario.nombre).toBe('John Doe');
       expect(usuario.email).toBe('john@example.com');
-      expect(usuario.passwordHash).toBe('custom-hash');
+      expect(usuario.passwordHash).toBe(customHash);
     });
   });
 

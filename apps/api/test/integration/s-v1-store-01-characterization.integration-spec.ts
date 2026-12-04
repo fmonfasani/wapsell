@@ -309,7 +309,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
       disponible: true,
       stockTotal: 10,
     });
-    expect(Object.keys(a1).sort()).toEqual(
+    expect(Object.keys(a1).sort((a, b) => a.localeCompare(b))).toEqual(
       [
         'productoId',
         'nombre',
@@ -328,7 +328,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
         'descuentoPorcentaje',
         'disponible',
         'stockTotal',
-      ].sort(),
+      ].sort((a, b) => a.localeCompare(b)),
     );
     expect(a1).not.toHaveProperty('costo');
     expect(a1).not.toHaveProperty('empresaId');
@@ -371,7 +371,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
   it('STORE-02a: GET /tienda/jerarquia sin token → 200, solo Familia/Subfamilia activas de A', async () => {
     const res = await request(BASE).get(`${storeA()}/jerarquia`).expect(200);
 
-    expect(Object.keys(res.body).sort()).toEqual(['familias', 'subfamilias']);
+    expect(Object.keys(res.body).sort((a, b) => a.localeCompare(b))).toEqual(['familias', 'subfamilias']);
     const familyIds = res.body.familias.map((f: { id: string }) => f.id);
     const subfamilyIds = res.body.subfamilias.map((s: { id: string }) => s.id);
     expect(familyIds).toEqual([hierA.family.id]);

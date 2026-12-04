@@ -12,7 +12,10 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-API_DIR="D:/Software Development/Porfolio/OtraRondaMas/apps/api"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+API_DIR="$REPO_ROOT/apps/api"
+PRISMA="$REPO_ROOT/node_modules/.bin/prisma"
 
 echo -e "${BLUE}=================================================================================${NC}"
 echo -e "${BLUE}  Multi-Tenancy Migration Verification${NC}"
@@ -77,7 +80,7 @@ print_section "Checking database..."
 cd "$API_DIR"
 
 # Check if Prisma client can connect
-if npx prisma db execute --stdin <<EOF 2>/dev/null | grep -q '"UserEmpresa"'
+if $PRISMA db execute --stdin <<EOF 2>/dev/null | grep -q '"UserEmpresa"'
 SELECT table_name FROM information_schema.tables WHERE table_name = 'UserEmpresa';
 EOF
 then
@@ -90,7 +93,7 @@ fi
 print_section "Checking data integrity..."
 
 # Get count of UserEmpresa records
-UE_COUNT=$(npx prisma db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
+UE_COUNT=$($PRISMA db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
 SELECT COUNT(*) as count FROM "UserEmpresa";
 EOF
 )
@@ -102,7 +105,7 @@ else
 fi
 
 # Check for users without corresponding UserEmpresa
-ORPHANED=$(npx prisma db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
+ORPHANED=$($PRISMA db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
 SELECT COUNT(*) FROM "Usuario" u
 WHERE u."empresaId" IS NOT NULL
 AND NOT EXISTS (
@@ -119,7 +122,7 @@ else
 fi
 
 # Check for duplicates
-DUPLICATES=$(npx prisma db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
+DUPLICATES=$($PRISMA db execute --stdin 2>/dev/null <<EOF | grep -oP '\d+' | head -1
 SELECT COUNT(*) FROM (
   SELECT "usuarioId", "empresaId", COUNT(*) as cnt
   FROM "UserEmpresa"
@@ -139,7 +142,7 @@ fi
 # Check indexes
 print_section "Checking indexes..."
 
-HAS_INDEXES=$(npx prisma db execute --stdin 2>/dev/null <<EOF | grep -c "UserEmpresa"
+HAS_INDEXES=$($PRISMA db execute --stdin 2>/dev/null <<EOF | grep -c "UserEmpresa"
 SELECT indexname FROM pg_indexes WHERE tablename = 'UserEmpresa';
 EOF
 )
@@ -161,8 +164,8 @@ echo -e "${GREEN}✓ Indexes created${NC}"
 echo ""
 
 echo -e "${YELLOW}Next steps:${NC}"
-echo "1. Run migration: npx prisma migrate deploy"
-echo "2. Run seed: npx ts-node --esm prisma/seed-multi-tenancy.ts"
+echo "1. Run migration: $PRISMA migrate deploy"
+echo "2. Run seed: node --loader ts-node/esm prisma/seed-multi-tenancy.ts"
 echo "3. Run tests: npm run test"
 echo ""
 

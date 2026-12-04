@@ -6,6 +6,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 import twilio from 'twilio';
 import type { Twilio } from 'twilio';
 import { PrismaService } from '../prisma/prisma.service';
@@ -184,7 +185,7 @@ export class SMSNotificationsService {
       }
 
       // Generate 6-digit OTP code
-      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const code = randomInt(100000, 1_000_000).toString();
       const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
 
       // Create OTP session

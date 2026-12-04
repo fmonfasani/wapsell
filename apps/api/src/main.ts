@@ -53,4 +53,7 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT || 3000);
 }
-bootstrap();
+void bootstrap().catch((error: unknown) => {
+  console.error('Application bootstrap failed:', error);
+  process.exitCode = 1;
+});

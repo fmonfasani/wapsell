@@ -59,7 +59,7 @@ jobs:
           node-version: '22.x'
           cache: npm
       - name: Install dependencies
-        run: npm ci --prefer-offline --no-audit
+        run: npm ci --ignore-scripts --prefer-offline --no-audit
       - name: Generate Prisma Client
         run: npm run prisma:generate --workspace=@otrarondamas/api
       - name: Run ESLint

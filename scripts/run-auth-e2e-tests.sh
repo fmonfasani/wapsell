@@ -24,7 +24,7 @@ fi
 
 # Run tests with live domain
 echo "[INFO] Running tests against LIVE domain..."
-PLAYWRIGHT_BASE_URL="https://www.wapsell.com" npx playwright test tests/e2e/auth-flows.spec.js \
+PLAYWRIGHT_BASE_URL="https://www.wapsell.com" ./node_modules/.bin/playwright test tests/e2e/auth-flows.spec.js \
   --reporter=list \
   --reporter=html \
   --reporter=json \

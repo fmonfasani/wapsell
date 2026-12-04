@@ -15,30 +15,10 @@ COPY nginx.conf /etc/nginx/nginx.conf
 # Copy domain-specific configurations
 COPY conf.d/ /etc/nginx/conf.d/
 
-# Create self-signed certificates for initial start (will be replaced by Let's Encrypt)
-RUN mkdir -p /etc/letsencrypt/live/api.wapsell.com \
-    && mkdir -p /etc/letsencrypt/live/wapsell.com \
-    && mkdir -p /etc/letsencrypt/live/admin.wapsell.com
-
-# Generate placeholder self-signed certs (will be replaced by certbot)
-RUN openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout /etc/letsencrypt/live/api.wapsell.com/privkey.pem \
-    -out /etc/letsencrypt/live/api.wapsell.com/fullchain.pem \
-    -subj "/CN=api.wapsell.com" 2>/dev/null || true && \
-    openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout /etc/letsencrypt/live/wapsell.com/privkey.pem \
-    -out /etc/letsencrypt/live/wapsell.com/fullchain.pem \
-    -subj "/CN=wapsell.com" 2>/dev/null || true && \
-    openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout /etc/letsencrypt/live/admin.wapsell.com/privkey.pem \
-    -out /etc/letsencrypt/live/admin.wapsell.com/fullchain.pem \
-    -subj "/CN=admin.wapsell.com" 2>/dev/null || true
-
-# Copy certificate chain stub (created by certbot)
-RUN echo "-----BEGIN CERTIFICATE-----" > /etc/letsencrypt/live/api.wapsell.com/chain.pem && \
-    echo "-----END CERTIFICATE-----" >> /etc/letsencrypt/live/api.wapsell.com/chain.pem && \
-    cp /etc/letsencrypt/live/api.wapsell.com/chain.pem /etc/letsencrypt/live/wapsell.com/chain.pem && \
-    cp /etc/letsencrypt/live/api.wapsell.com/chain.pem /etc/letsencrypt/live/admin.wapsell.com/chain.pem
+# Private keys are created at container startup when no certificate volume is mounted.
+# Never generate or copy private key material into an image layer.
+COPY docker-entrypoint.d/05-generate-placeholder-certs.sh /docker-entrypoint.d/05-generate-placeholder-certs.sh
+RUN chmod 755 /docker-entrypoint.d/05-generate-placeholder-certs.sh
 
 # Expose ports
 EXPOSE 80 443
