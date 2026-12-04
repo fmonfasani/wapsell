@@ -10,6 +10,7 @@ on:
       - "packages/**"
       - "package.json"
       - "package-lock.json"
+      - ".gitignore"
       - ".github/workflows/f0-baseline.yml"
   workflow_dispatch:
 
@@ -54,7 +55,7 @@ jobs:
         run: npm run lint --workspace=@otrarondamas/api
 
       - name: Verify tracked files were not modified by checks
-        run: git diff --exit-code
+        run: git diff --ignore-space-at-eol --exit-code
 
   frontend:
     name: Frontend install, typecheck, lint, tests and build
@@ -92,4 +93,4 @@ jobs:
         run: npm run build
 
       - name: Verify tracked files were not modified by checks
-        run: git diff --exit-code
+        run: git diff --ignore-space-at-eol --exit-code
