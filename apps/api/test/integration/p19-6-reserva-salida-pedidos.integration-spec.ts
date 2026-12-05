@@ -272,15 +272,13 @@ describe('P19-6 — pedidos: reserva al confirmar y salida al salir del local', 
     const legacy = async () => {
       const id = await order(goods.id, 2);
       await prisma.pedido.update({ where: { id }, data: { estado: 'CONFIRMADO' } });
-      await scoped
-        .forCompany(company)
-        .$transaction((tx) =>
-          inventory.deductStock(tx, company, goods.id, 2, {
-            reason: 'Venta',
-            referenceId: id,
-            userId: user,
-          }),
-        );
+      await scoped.forCompany(company).$transaction((tx) =>
+        inventory.deductStock(tx, company, goods.id, 2, {
+          reason: 'Venta',
+          referenceId: id,
+          userId: user,
+        }),
+      );
       return id;
     };
     const shipped = await legacy();
