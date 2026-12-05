@@ -56,6 +56,12 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
         ref={ref}
         className={cardClasses}
         onClick={onClick}
+        onKeyDown={(event) => {
+          if (interactive && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        }}
         role={interactive ? 'button' : 'region'}
         tabIndex={interactive ? 0 : undefined}
         data-testid={dataTestId}
