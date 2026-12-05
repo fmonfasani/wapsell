@@ -183,15 +183,13 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
   it('lots without a date leave in arrival order, dated ones expiring first, and none counts as expired', async () => {
     const older = await lot(plain, `FIFO-1-${suffix}`, 2, null, new Date(Date.now() - 3 * DAY));
     const newer = await lot(plain, `FIFO-2-${suffix}`, 2, null, new Date(Date.now() - DAY));
-    await scoped
-      .forCompany(company)
-      .$transaction((tx) =>
-        inventory.deductStock(tx, company, plain, 3, {
-          reason: 'Venta',
-          referenceId: `p19-4-${suffix}`,
-          userId: user,
-        }),
-      );
+    await scoped.forCompany(company).$transaction((tx) =>
+      inventory.deductStock(tx, company, plain, 3, {
+        reason: 'Venta',
+        referenceId: `p19-4-${suffix}`,
+        userId: user,
+      }),
+    );
     const plainLeft = await prisma.lote.findMany({
       where: { id: { in: [older.id, newer.id] } },
       select: { id: true, cantidad: true },
@@ -225,15 +223,13 @@ describe('P19-4 — stock: lote opcional y costo en cada movimiento', () => {
       new Date(Date.now() + 10 * DAY),
       new Date(),
     );
-    await scoped
-      .forCompany(company)
-      .$transaction((tx) =>
-        inventory.deductStock(tx, company, dated, 1, {
-          reason: 'Venta',
-          referenceId: `p19-4-d-${suffix}`,
-          userId: user,
-        }),
-      );
+    await scoped.forCompany(company).$transaction((tx) =>
+      inventory.deductStock(tx, company, dated, 1, {
+        reason: 'Venta',
+        referenceId: `p19-4-d-${suffix}`,
+        userId: user,
+      }),
+    );
     const out = await prisma.movimientoStock.findFirstOrThrow({
       where: { referenciaId: `p19-4-d-${suffix}` },
     });
