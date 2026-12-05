@@ -38,6 +38,6 @@ if [ $? -eq 0 ]; then
     ls -1t "${BACKUP_DIR}/${DB_NAME}_"*.sql.gz 2>/dev/null | tail -n +8 | xargs rm -f
   fi
 else
-  echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: Backup falló"
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: Backup falló" >&2
   exit 1
 fi

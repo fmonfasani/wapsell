@@ -35,10 +35,10 @@ export const DashboardPage = () => {
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {metrics.map((metric, index) => {
+        {metrics.map((metric) => {
           const Icon = metric.icon;
           return (
-            <Card key={index}>
+            <Card key={metric.title}>
               <CardBody className="flex items-center gap-4">
                 <div className={`p-3 bg-gray-100 rounded-lg ${metric.color}`}>
                   <Icon className="w-6 h-6" />

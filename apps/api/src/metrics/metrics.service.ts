@@ -26,6 +26,9 @@ import {
  * - Channel: GROUP BY Pedido.canalOrigen
  * - Product: GROUP BY VentaItem.productoId
  */
+type MetricGroupBy = 'daily' | 'weekly' | 'monthly';
+type MetricComparison = 'previous_period' | 'year_ago' | 'none';
+
 @Injectable()
 export class MetricsService {
   constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
@@ -38,8 +41,8 @@ export class MetricsService {
     companyId: string,
     startDate: Date,
     endDate: Date,
-    groupBy: 'daily' | 'weekly' | 'monthly' = 'daily',
-    compareTo: 'previous_period' | 'year_ago' | 'none' = 'none',
+    groupBy: MetricGroupBy = 'daily',
+    compareTo: MetricComparison = 'none',
   ): Promise<RevenueMetricDto> {
     const db = this.prismaFactory.forCompany(companyId);
 
@@ -115,7 +118,7 @@ export class MetricsService {
     companyId: string,
     startDate: Date,
     endDate: Date,
-    groupBy: 'daily' | 'weekly' | 'monthly' = 'daily',
+    groupBy: MetricGroupBy = 'daily',
   ): Promise<GMVMetricDto> {
     const db = this.prismaFactory.forCompany(companyId);
 
@@ -160,7 +163,7 @@ export class MetricsService {
     companyId: string,
     startDate: Date,
     endDate: Date,
-    compareTo: 'previous_period' | 'year_ago' | 'none' = 'none',
+    compareTo: MetricComparison = 'none',
   ): Promise<OrderMetricDto> {
     const db = this.prismaFactory.forCompany(companyId);
 
@@ -233,8 +236,8 @@ export class MetricsService {
     companyId: string,
     startDate: Date,
     endDate: Date,
-    groupBy: 'daily' | 'weekly' | 'monthly' = 'daily',
-    compareTo: 'previous_period' | 'year_ago' | 'none' = 'none',
+    groupBy: MetricGroupBy = 'daily',
+    compareTo: MetricComparison = 'none',
   ): Promise<AOVMetricDto> {
     const db = this.prismaFactory.forCompany(companyId);
 
@@ -332,7 +335,7 @@ export class MetricsService {
     companyId: string,
     startDate: Date,
     endDate: Date,
-    compareTo: 'previous_period' | 'year_ago' | 'none' = 'none',
+    compareTo: MetricComparison = 'none',
   ): Promise<ChannelMetricDto[]> {
     const db = this.prismaFactory.forCompany(companyId);
 

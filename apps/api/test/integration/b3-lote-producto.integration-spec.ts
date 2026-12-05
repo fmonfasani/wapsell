@@ -237,7 +237,7 @@ describe('B3 relation isolation — Lote.producto ownership candidate', () => {
 
   it('LP-07: same-Business Producto reference commits inside an interactive transaction', async () => {
     const db = scopedPrisma.forCompany(companyA.id);
-    const created = await db.$transaction(async (tx) =>
+    const created = await db.$transaction((tx) =>
       tx.lote.create({
         data: batchData(companyA.id, productA.id, `LP-07-${suffix}`),
         select: { id: true },

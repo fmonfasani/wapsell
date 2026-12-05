@@ -1,5 +1,4 @@
-import React, { useEffect } from 'react';
-import { useContext } from 'react';
+import React, { useContext, useEffect } from 'react';
 import { ToastContext, Toast as ToastType } from '../contexts/ToastContext';
 
 const typeStyles = {

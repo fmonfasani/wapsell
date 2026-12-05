@@ -1,5 +1,5 @@
 import { deleteMessagingOf, deleteOrderSales } from './helpers/store-catalog.fixture';
-import { createHmac } from 'crypto';
+import { createHmac } from 'node:crypto';
 import type { ChildProcess } from 'child_process';
 import * as net from 'net';
 import request from 'supertest';
@@ -140,7 +140,7 @@ describe('S-V1-06 — Pedidos (HTTP, stack real)', () => {
 
   // A fresh product per scenario keeps per-batch assertions deterministic
   // (FIFO deduction spans every batch of the same product).
-  const mkProduct = async (companyId: string, hier: Awaited<ReturnType<typeof mkHierarchy>>) => {
+  const mkProduct = (companyId: string, hier: Awaited<ReturnType<typeof mkHierarchy>>) => {
     counter += 1;
     return prisma.producto.create({
       data: {

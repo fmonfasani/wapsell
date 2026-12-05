@@ -291,7 +291,7 @@ function CodeField({ id }: { id: string }) {
   );
 }
 
-function DraftView({ registry, query, needCode }: { registry: DesignRegistry; query: string; needCode: boolean }) {
+function DraftView({ registry, query, needCode }: Readonly<{ registry: DesignRegistry; query: string; needCode: boolean }>) {
   const busy = useNavigation().state !== 'idle';
   const draft = registry.draft;
   const failedTokens = new Set(draft?.failed.flatMap((c) => c.tokens) ?? []);
