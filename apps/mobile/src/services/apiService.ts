@@ -34,7 +34,9 @@ class ApiService {
         }
         return config;
       },
-      (error) => Promise.reject(error),
+      (error) => {
+        throw error;
+      },
     );
 
     // Response interceptor: handle 401 and refresh token
@@ -63,7 +65,7 @@ class ApiService {
 
             if (!refreshToken) {
               this.clearAuth();
-              return Promise.reject(error);
+              throw error;
             }
 
             const response = await this.axiosInstance.post('/auth/refresh', {
@@ -83,11 +85,11 @@ class ApiService {
             this.isRefreshing = false;
             this.processQueue(refreshError, null);
             this.clearAuth();
-            return Promise.reject(refreshError);
+            throw refreshError;
           }
         }
 
-        return Promise.reject(error);
+        throw error;
       },
     );
   }
