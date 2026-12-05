@@ -12,51 +12,39 @@ permissions:
 
 jobs:
   sonar-issues:
-    name: Read Sonar issues for this PR
+    name: Read Sonar issues and analysis failures
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fetch issues from SonarCloud
+      - name: Fetch current issues from SonarCloud
         env:
           PROJECT_KEY: fmonfasani_wapsell
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          response="$(curl --fail --silent --show-error --get 'https://sonarcloud.io/api/issues/search' \
+          curl --fail --silent --show-error --get 'https://sonarcloud.io/api/issues/search' \
             --data-urlencode "componentKeys=${PROJECT_KEY}" \
             --data-urlencode "pullRequest=${PR_NUMBER}" \
             --data-urlencode 'issueStatuses=OPEN,CONFIRMED' \
             --data-urlencode 'sinceLeakPeriod=true' \
-            --data-urlencode 'additionalFields=rules' \
             --data-urlencode 'ps=500' \
-            --data-urlencode 'p=1')"
-          total="$(jq -r '.paging.total // 0' <<<"$response")"
-          echo "Sonar issues in new code: $total"
-          jq -r '.issues[] | [
-            .key,
-            .type,
-            .severity,
-            .rule,
-            .component,
-            (.line // 0 | tostring),
-            .message
-          ] | @tsv' <<<"$response"
-          pages=$(( (total + 499) / 500 ))
-          for page in $(seq 2 "$pages"); do
-            curl --fail --silent --show-error --get 'https://sonarcloud.io/api/issues/search' \
-              --data-urlencode "componentKeys=${PROJECT_KEY}" \
-              --data-urlencode "pullRequest=${PR_NUMBER}" \
-              --data-urlencode 'issueStatuses=OPEN,CONFIRMED' \
-              --data-urlencode 'sinceLeakPeriod=true' \
-              --data-urlencode 'ps=500' \
-              --data-urlencode "p=$page" |
-              jq -r '.issues[] | [
-                .key,
-                .type,
-                .severity,
-                .rule,
-                .component,
-                (.line // 0 | tostring),
-                .message
-              ] | @tsv'
-          done
+            --data-urlencode 'p=1' |
+            jq '{total: .paging.total, issues: [.issues[] | {key, type, severity, rule, component, line, message}]}'
+      - name: Fetch recent Sonar analysis tasks
+        env:
+          PROJECT_KEY: fmonfasani_wapsell
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --get 'https://sonarcloud.io/api/ce/activity' \
+            --data-urlencode "component=${PROJECT_KEY}" \
+            --data-urlencode 'ps=10' |
+            jq '{tasks: [.tasks[] | {id, status, type, submittedAt, executedAt, executionTimeMs, errorType, errorMessage, warningCount}]}'
+      - name: Fetch recent successful analyses
+        env:
+          PROJECT_KEY: fmonfasani_wapsell
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --get 'https://sonarcloud.io/api/project_analyses/search' \
+            --data-urlencode "project=${PROJECT_KEY}" \
+            --data-urlencode 'ps=5' |
+            jq '{analyses: [.analyses[] | {key, date, revision, projectVersion}]}'

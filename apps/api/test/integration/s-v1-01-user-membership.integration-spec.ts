@@ -82,7 +82,7 @@ describe('S-V1-01 — User + Membership foundation', () => {
     expect(user).not.toBeNull();
     expect(user!.email).toBe(legacyUserA.email);
     expect(user!.nombre).toContain('S-V1-01 a');
-    expect(user!.passwordHash).toBe('hash-ficticio');
+    expect(user!.passwordHash).toBe(fixturePasswordHash);
     expect(user!.id).not.toBe(legacyUserA.id); // ids independientes
   });
 
