@@ -57,8 +57,8 @@ export class AuditController {
       filterUserId,
       fecha_desde,
       fecha_hasta,
-      limit: limit ? parseInt(limit, 10) : 50,
-      offset: offset ? parseInt(offset, 10) : 0,
+      limit: limit ? Number.parseInt(limit, 10) : 50,
+      offset: offset ? Number.parseInt(offset, 10) : 0,
     });
   }
 
@@ -164,8 +164,8 @@ export class AuditController {
       {
         fecha_desde,
         fecha_hasta,
-        limit: limit ? parseInt(limit, 10) : 50,
-        offset: offset ? parseInt(offset, 10) : 0,
+        limit: limit ? Number.parseInt(limit, 10) : 50,
+        offset: offset ? Number.parseInt(offset, 10) : 0,
       },
     );
   }
