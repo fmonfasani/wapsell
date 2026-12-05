@@ -1,0 +1,74 @@
+name: Sonar PR Issue Diagnostics
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  sonar-issues:
+    name: Read Sonar issues and analysis state
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch current reliability and security issues
+        env:
+          PROJECT_KEY: fmonfasani_wapsell
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --get 'https://sonarcloud.io/api/issues/search' \
+            --data-urlencode "componentKeys=${PROJECT_KEY}" \
+            --data-urlencode "pullRequest=${PR_NUMBER}" \
+            --data-urlencode 'issueStatuses=OPEN,CONFIRMED' \
+            --data-urlencode 'sinceLeakPeriod=true' \
+            --data-urlencode 'types=BUG,VULNERABILITY' \
+            --data-urlencode 'ps=500' \
+            --data-urlencode 'p=1' |
+            jq '{total: .paging.total, issues: [.issues[] | {key, type, severity, rule, component, line, message}]}'
+      - name: Read current Sonar Quality Gate status
+        env:
+          PROJECT_KEY: fmonfasani_wapsell
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          auth_args=()
+          if [ -n "${SONAR_TOKEN}" ]; then
+            auth_args=(--user "${SONAR_TOKEN}:")
+          fi
+          curl --fail --silent --show-error "${auth_args[@]}" --get 'https://sonarcloud.io/api/qualitygates/project_status' \
+            --data-urlencode "projectKey=${PROJECT_KEY}" \
+            --data-urlencode "pullRequest=${PR_NUMBER}" |
+            jq '{status: .projectStatus.status, conditions: [.projectStatus.conditions[] | {status, metricKey, comparator, errorThreshold, actualValue}]}'
+      - name: Fetch recent Sonar analysis tasks
+        env:
+          PROJECT_KEY: fmonfasani_wapsell
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SONAR_TOKEN}" ]; then
+            echo "Skipped: SONAR_TOKEN is not configured; CE task history requires authentication."
+            exit 0
+          fi
+          curl --fail --silent --show-error --user "${SONAR_TOKEN}:" --get 'https://sonarcloud.io/api/ce/activity' \
+            --data-urlencode "component=${PROJECT_KEY}" \
+            --data-urlencode 'ps=10' |
+            jq '{tasks: [.tasks[] | {id, status, type, submittedAt, executedAt, executionTimeMs, errorType, errorMessage, warningCount}]}'
+      - name: Fetch recent successful analyses
+        env:
+          PROJECT_KEY: fmonfasani_wapsell
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SONAR_TOKEN}" ]; then
+            echo "Skipped: SONAR_TOKEN is not configured; analysis history requires authentication."
+            exit 0
+          fi
+          curl --fail --silent --show-error --user "${SONAR_TOKEN}:" --get 'https://sonarcloud.io/api/project_analyses/search' \
+            --data-urlencode "project=${PROJECT_KEY}" \
+            --data-urlencode 'ps=5' |
+            jq '{analyses: [.analyses[] | {key, date, revision, projectVersion}]}'

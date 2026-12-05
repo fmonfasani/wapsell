@@ -1,0 +1,93 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
+import { BusinessContextService } from '../business-context/business-context.service';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { SalesService } from './sales.service';
+import { CreateSaleDto } from './dto/create-sale.dto';
+import { QuoteSaleDto } from './dto/quote-sale.dto';
+import { ListSalesDto } from './dto/list-sales.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
+
+/**
+ * RF-05: in-person sales. No DELETE — INV-02 forbids physically deleting
+ * a confirmed sale; cancellations/returns are separate linked operations
+ * (RF-05, RF-12), not implemented yet.
+ */
+@ApiTags('ventas')
+@ApiBearerAuth()
+@Controller('ventas')
+@UseGuards(ApprovedDossierGuard) // RF-17: real business operation, see cash-register.controller.ts
+export class SalesController {
+  constructor(
+    private readonly salesService: SalesService,
+    private readonly businessContext: BusinessContextService,
+  ) {}
+
+  private async resolveCompanyIdFromContext(user: AuthenticatedUser): Promise<string> {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    return this.businessContext.resolveCompanyId(context.businessId);
+  }
+
+  // Inc-1: product search for the New sale screen (RF-VTA-02). Route before
+  // ':id' so that Express does not interpret 'productos' as an ID.
+  @CanonicalPermission('CATALOG_VIEW')
+  @Get('productos')
+  async searchProducts(@Query('search') search: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.salesService.searchProducts(
+      await this.resolveCompanyIdFromContext(user),
+      search ?? '',
+    );
+  }
+
+  // Inc-2 (RF-VTA-09, RF-VTA-10): preliminary quote without creating the
+  // sale. The frontend calls it 300 ms after the last change in the cart to
+  // show the exact total computed with Prisma.Decimal on the server.
+  @RequirePermission('ventas.crear')
+  @CanonicalPermission('SALES_CREATE')
+  @Post('cotizacion')
+  @HttpCode(HttpStatus.OK)
+  async quote(@Body() dto: QuoteSaleDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.salesService.quote(dto, await this.resolveCompanyIdFromContext(user));
+  }
+
+  @RequirePermission('ventas.crear')
+  @CanonicalPermission('SALES_CREATE')
+  @Post()
+  async create(@Body() dto: CreateSaleDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.salesService.create(dto, await this.resolveCompanyIdFromContext(user), user.id);
+  }
+
+  @RequirePermission('ventas.ver')
+  @CanonicalPermission('SALES_VIEW')
+  @Get()
+  async findAll(@Query() dto: ListSalesDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.salesService.findAll(await this.resolveCompanyIdFromContext(user), dto);
+  }
+
+  @RequirePermission('ventas.ver')
+  @CanonicalPermission('SALES_VIEW')
+  @Get(':id')
+  async findOne(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.salesService.findOne(id, await this.resolveCompanyIdFromContext(user));
+  }
+
+  @RequirePermission('ventas.ver')
+  @CanonicalPermission('SALES_VIEW')
+  @Get(':id/comprobante')
+  async getReceipt(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.salesService.getReceipt(id, await this.resolveCompanyIdFromContext(user));
+  }
+}

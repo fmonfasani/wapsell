@@ -1,0 +1,321 @@
+import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from '@remix-run/react';
+import { ArrowLeft, Check, X } from 'lucide-react';
+import { requireAuth } from '~/services/auth.server';
+import { ApiError, apiRequest } from '~/services/api.server';
+import { formatDateTime, formatMoney, orderState, type OrderState } from '~/utils/format';
+import { COURIER_ONLY_STATES } from '~/utils/deliveries';
+import { clockOf } from '~/utils/tracking';
+import {
+  CANCELLABLE_ORDER_STATES,
+  MOVABLE_STATES,
+  ORDER_MOVES,
+  moveMessage,
+  orderAbilities,
+  stockNote,
+} from '~/utils/orders';
+import type { loader as businessLoader } from './_business';
+import { PageHeader, StatusPill } from '~/components/panel/PageParts';
+
+export const handle = { pageHeader: true };
+
+export const meta: MetaFunction = () => [{ title: 'Pedido · Wapsell' }];
+
+interface OrderDetail {
+  id: string;
+  estado: string;
+  total: string;
+  descuento: string;
+  createdAt: string;
+  canalOrigen: string;
+  /** OR-B4-053: N° per business. */
+  numero?: number | null;
+  Cliente: { nombre: string; email?: string | null; telefono?: string | null };
+  PedidoItem: { id: string; cantidad: string; precioUnitario: string; Producto?: { nombre: string } | null }[];
+  Pago?: { id: string; monto: string; estado: string; medio: string; createdAt: string }[];
+  /** OR-B4-054, fase 2b: how the customer receives it (null on older orders). */
+  tipoEntrega?: 'RETIRO' | 'ENVIO' | null;
+  direccionEntrega?: string | null;
+  indicacionesEntrega?: string | null;
+  kmEntrega?: number | null;
+  costoEnvio?: string;
+  /** OR-B4-055: a paid order not accepted by then is rejected and refunded by itself. */
+  aceptarAntes?: string | null;
+  ReembolsoPedido?: OrderRefund[];
+}
+
+type OrderRefund = { id: string; monto: string; motivo: string; estado: 'PENDIENTE' | 'REALIZADO' | 'FALLIDO'; intentos: number; ultimoError: string | null };
+
+/** OR-B4-055 — where the money of a rejected or cancelled order is. */
+function refundState(refund: OrderRefund) {
+  if (refund.estado === 'REALIZADO') return 'hecha por Mercado Pago.';
+  if (refund.estado === 'FALLIDO') return `no se pudo hacer: ${refund.ultimoError ?? 'Mercado Pago no respondió'}. Devolvelo desde Mercado Pago.`;
+  return refund.intentos > 0 ? 'en curso (Mercado Pago no respondió: lo intentamos de nuevo solo).' : 'en curso.';
+}
+
+/** AS-IS Pago states, as the team reads them. */
+const PAYMENT_STATES: Record<string, { label: string; tone: string }> = {
+  APROBADO: { label: 'Aprobado', tone: 'success' },
+  PENDIENTE: { label: 'Pendiente', tone: 'warning' },
+  EN_PROCESO: { label: 'En proceso', tone: 'warning' },
+  RECHAZADO: { label: 'Rechazado', tone: 'danger' },
+  CANCELADO: { label: 'Cancelado', tone: 'muted' },
+  REEMBOLSADO_PARCIAL: { label: 'Reembolso parcial', tone: 'muted' },
+  REEMBOLSADO_TOTAL: { label: 'Reembolsado', tone: 'muted' },
+};
+const MEDIOS: Record<string, string> = { MERCADOPAGO: 'Mercado Pago' };
+
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const token = await requireAuth(request);
+  try {
+    return json({ order: await apiRequest<OrderDetail>(token, `/pedidos/${encodeURIComponent(params.id ?? '')}`) });
+  } catch (error) {
+    if (error instanceof ApiError) throw new Response(error.message, { status: error.status });
+    throw error;
+  }
+}
+
+type ActionData = { ok: true; message: string } | { ok: false; message: string };
+
+export async function action({ request, params }: ActionFunctionArgs) {
+  const token = await requireAuth(request);
+  const id = encodeURIComponent(params.id ?? '');
+  const form = await request.formData();
+  const intent = form.get('intent');
+  try {
+    if (intent === 'confirm') {
+      await apiRequest(token, `/pedidos/${id}/estado`, {
+        method: 'PATCH',
+        body: JSON.stringify({ estado: 'CONFIRMADO' }),
+      });
+      return json<ActionData>({ ok: true, message: 'Pedido confirmado. El stock quedó reservado.' });
+    }
+    if (intent === 'move') {
+      // #168 / OR-B4-049: preparation, ready, on the way, delivered or failed delivery.
+      const estado = String(form.get('estado') ?? '');
+      if (!MOVABLE_STATES.has(estado)) {
+        return json<ActionData>({ ok: false, message: 'Ese cambio de estado no existe.' }, { status: 400 });
+      }
+      await apiRequest(token, `/pedidos/${id}/estado`, {
+        method: 'PATCH',
+        body: JSON.stringify({ estado }),
+      });
+      return json<ActionData>({ ok: true, message: moveMessage(estado) });
+    }
+    if (intent === 'cancel') {
+      const motivo = String(form.get('motivo') ?? '').trim();
+      await apiRequest(token, `/pedidos/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify(motivo ? { motivo } : {}),
+      });
+      return json<ActionData>({ ok: true, message: 'Pedido cancelado.' });
+    }
+    return json<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+  } catch (error) {
+    if (error instanceof ApiError) return json<ActionData>({ ok: false, message: error.message }, { status: error.status });
+    throw error;
+  }
+}
+
+/**
+ * Order detail (GET /pedidos/:id): confirm (ORDER_CONFIRM), the fulfillment moves (ORDERS_MANAGE)
+ * and cancel (ORDER_CANCEL), each offered to the roles that hold it.
+ */
+export default function OrderPage() {
+  const { order } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
+  const can = orderAbilities(layout?.user.rol ?? '');
+  const navigation = useNavigation();
+  const busy = navigation.state === 'submitting';
+  const state = orderState(order.estado);
+  const payments = order.Pago ?? [];
+  const paid = payments.filter((p) => p.estado === 'APROBADO').reduce((sum, p) => sum + Number(p.monto), 0);
+  // Fase 5 (OR-B4-054 #5): a delivery goes out and is delivered only from its courier's screen.
+  const delivery = (order as { tipoEntrega?: string | null }).tipoEntrega === 'ENVIO';
+  const moves = (can.fulfill ? (ORDER_MOVES[order.estado as OrderState] ?? []) : []).filter(
+    (move) => !(delivery && COURIER_ONLY_STATES.has(move.to)),
+  );
+  const confirmable = can.confirm && order.estado === 'RECIBIDO';
+  const cancellable = can.cancel && CANCELLABLE_ORDER_STATES.has(order.estado);
+  const note = stockNote(order.estado);
+
+  return (
+    <div className="ws-page">
+      <Link className="ws-back" to={`/panel/pedidos`}>
+        <ArrowLeft size={16} aria-hidden="true" /> Pedidos
+      </Link>
+      <PageHeader
+        eyebrow={`Pedido${order.numero ? ` N° ${order.numero}` : ''} · ${order.canalOrigen}`}
+        title={order.Cliente.nombre}
+        lead={formatDateTime(order.createdAt)}
+        action={<StatusPill tone={state.tone}>{state.label}</StatusPill>}
+      />
+
+      {order.estado === 'RECIBIDO' && order.aceptarAntes ? (
+        <p className="ws-alert">
+          Aceptalo antes de las {clockOf(order.aceptarAntes)}: si no, se rechaza solo y Wapsell le devuelve el dinero al cliente.
+        </p>
+      ) : null}
+
+      {result && (
+        <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
+          {result.message}
+        </p>
+      )}
+
+      <div className="ws-columns">
+        <section className="ws-card" aria-labelledby="items-title">
+          <h2 id="items-title" className="ws-card__title">Productos</h2>
+          <table className="ws-table">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th className="is-num">Cant.</th>
+                <th className="is-num">Precio</th>
+                <th className="is-num">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {order.PedidoItem.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.Producto?.nombre ?? 'Producto'}</td>
+                  <td className="is-num">{Number(item.cantidad)}</td>
+                  <td className="is-num">{formatMoney(item.precioUnitario)}</td>
+                  <td className="is-num">{formatMoney(Number(item.precioUnitario) * Number(item.cantidad))}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              {Number(order.descuento) > 0 && (
+                <tr>
+                  <td colSpan={3}>Descuento</td>
+                  <td className="is-num">−{formatMoney(order.descuento)}</td>
+                </tr>
+              )}
+              <tr>
+                <th colSpan={3}>Total</th>
+                <th className="is-num">{formatMoney(order.total)}</th>
+              </tr>
+              {Number(order.costoEnvio ?? 0) > 0 && (
+                <tr>
+                  <td colSpan={3}>Envío · 100 % para el repartidor (aparte de los productos)</td>
+                  <td className="is-num">{formatMoney(order.costoEnvio ?? '0')}</td>
+                </tr>
+              )}
+            </tfoot>
+          </table>
+        </section>
+
+        <aside className="ws-stack">
+          <section className="ws-card" aria-labelledby="customer-title">
+            <h2 id="customer-title" className="ws-card__title">Cliente</h2>
+            <p className="ws-meta">
+              <b>{order.Cliente.nombre}</b>
+              {order.Cliente.email && <span>{order.Cliente.email}</span>}
+              {order.Cliente.telefono && <span>{order.Cliente.telefono}</span>}
+            </p>
+          </section>
+
+          {order.tipoEntrega ? (
+            <section className="ws-card" aria-labelledby="delivery-title">
+              <h2 id="delivery-title" className="ws-card__title">Entrega</h2>
+              {order.tipoEntrega === 'RETIRO' ? (
+                <p className="ws-meta">Retira en el local.</p>
+              ) : (
+                <p className="ws-meta">
+                  <b>Envío a {order.direccionEntrega}</b>
+                  {order.indicacionesEntrega && <span>«{order.indicacionesEntrega}»</span>}
+                  {order.kmEntrega != null && (
+                    <span>
+                      A {String(order.kmEntrega).replace('.', ',')} km del local · {formatMoney(order.costoEnvio ?? '0')} para el repartidor
+                    </span>
+                  )}
+                </p>
+              )}
+            </section>
+          ) : null}
+
+          <section className="ws-card" aria-labelledby="payments-title">
+            <h2 id="payments-title" className="ws-card__title">Pagos</h2>
+            {payments.length === 0 ? (
+              <p className="ws-meta">Sin pagos online. El cliente puede pagar con Mercado Pago cuando confirmes el pedido.</p>
+            ) : (
+              <ul className="ws-payments">
+                {payments.map((payment) => {
+                  const ps = PAYMENT_STATES[payment.estado] ?? { label: payment.estado, tone: 'muted' };
+                  return (
+                    <li key={payment.id}>
+                      <span>
+                        <span>
+                          <b>{formatMoney(payment.monto)}</b> · {MEDIOS[payment.medio] ?? payment.medio}
+                        </span>
+                        <small>{formatDateTime(payment.createdAt)}</small>
+                      </span>
+                      <span className={`ws-chip ws-chip--${ps.tone}`}>{ps.label}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {paid > 0 && (
+              <p className="ws-meta">
+                {paid >= Number(order.total) ? 'Pagado completo.' : `Pagado ${formatMoney(paid)} de ${formatMoney(order.total)}.`}
+                {CANCELLABLE_ORDER_STATES.has(order.estado) && ' Si lo cancelás, Wapsell le devuelve el dinero al cliente por Mercado Pago.'}
+              </p>
+            )}
+            {(order.ReembolsoPedido ?? []).map((refund) => (
+              <p key={refund.id} className={refund.estado === 'FALLIDO' ? 'ws-alert' : 'ws-meta'}>
+                <b>Devolución de {formatMoney(refund.monto)}</b> · {refund.motivo} ·{' '}
+                {refundState(refund)}
+              </p>
+            ))}
+          </section>
+
+          {(note || confirmable || moves.length > 0 || cancellable) && (
+            <section className="ws-card" aria-labelledby="actions-title">
+              <h2 id="actions-title" className="ws-card__title">Acciones</h2>
+              {note && <p className="ws-meta">{note}</p>}
+              {confirmable && (
+                <Form method="post">
+                  <button className="ws-button ws-button--primary" name="intent" value="confirm" disabled={busy}>
+                    <Check size={16} aria-hidden="true" /> Confirmar pedido
+                  </button>
+                </Form>
+              )}
+              {moves.length > 0 && (
+                <Form method="post" className="ws-order-moves">
+                  <input type="hidden" name="intent" value="move" />
+                  {moves.map((move) => (
+                    <button
+                      key={move.to}
+                      className={`ws-button ${move.primary ? 'ws-button--primary' : 'ws-button--outline'}`}
+                      name="estado"
+                      value={move.to}
+                      disabled={busy}
+                    >
+                      {move.label}
+                    </button>
+                  ))}
+                </Form>
+              )}
+              {cancellable && (
+                <Form method="post" className="ws-form">
+                  <label className="ws-field">
+                    <span className="ws-field__label">Motivo de cancelación (opcional)</span>
+                    <span className="ws-field__control">
+                      <input name="motivo" maxLength={500} placeholder="Ej.: el cliente ya no lo necesita" />
+                    </span>
+                  </label>
+                  <button className="ws-button ws-button--outline" name="intent" value="cancel" disabled={busy}>
+                    <X size={16} aria-hidden="true" /> Cancelar pedido
+                  </button>
+                </Form>
+              )}
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

@@ -1,30 +1,63 @@
-name: tests
+name: Jest Tests
 
 on:
-  push:
-    branches: [ main ]
+  # Required check "test (22)" on pull requests; a push to the PR branch already
+  # triggers pull_request, so a push trigger here only ran the same suite twice.
   pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jest-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  pytest:
+  test:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    timeout-minutes: 15
 
-      - uses: actions/setup-python@v5
+    strategy:
+      matrix:
+        node-version: ['22']
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: test_db
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
         with:
-          python-version: "3.11"
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
 
       - name: Install dependencies
-        working-directory: services/api
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+        run: npm ci --ignore-scripts
 
-      - name: Run contract tests
-        working-directory: services/api
+      - name: Run unit and integration tests
+        run: npm test
         env:
-          WAPSELL_ENV: dev
-          WAPSELL_ADMIN_TOKEN: test-admin-token
-          OPENROUTER_API_KEY: ""
-        run: pytest test_main.py -q
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_db
+          NODE_ENV: test
+
+      - name: Report test results
+        if: always()
+        run: |
+          echo "Test suite completed. Review results above."

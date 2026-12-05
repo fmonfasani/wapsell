@@ -1,17 +1,63 @@
-node_modules
-.next
-out
-dist
-.env*.local
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Env
 .env
+.env.local
 .env.production
-.vercel
-# Runtime SQLite + logs (the container uses a data volume, not the repo file)
-services/api/*.db
-services/api/*.log
-services/api/__pycache__/
+.env.*.local
+
+# Build output
+dist/
+build/
+.next/
+out/
 *.tsbuildinfo
-next-env.d.ts
+
+# Logs
+*.log
+logs/
+
+# OS
 .DS_Store
-.idea
-.vscode
+Thumbs.db
+desktop.ini
+# Atajos de Windows: apuntan a rutas de una sola máquina, nunca son
+# contenido del proyecto (CON-029 — uno quedó dentro de 04-DECISIONS/).
+*.lnk
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Local DB / data
+*.db
+*.sqlite
+*.sqlite3
+
+# Test / coverage
+coverage/
+**/.cache/
+.pytest_cache/
+
+# Frontend tooling cache (mutable build metadata, not source)
+apps/wapsell-remix/.cache/
+
+# Fuentes de catálogo sin procesar: son binarios pesados de proveedores,
+# no código. El derivado procesado que el seed sí necesita en build
+# (apps/api/prisma/seed-data-minorista.json) no se ignora — ver
+# docs/scaffolding-notas.md sección 10.
+docs/Catalogos raw/
+
+# RF-17 (docs/spec-login-roles.md): documentos sensibles del legajo en
+# desarrollo local (LEGAJO_STORAGE_DIR) — nunca se commitean, mismo
+# criterio que cualquier dato personal/sensible real.
+apps/api/legajos-storage/
+
+# Local git worktrees (never commit them: they become orphan submodules)
+worktrees/

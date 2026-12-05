@@ -1,0 +1,329 @@
+import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
+import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { ArrowDownCircle, ArrowUpCircle, Banknote, ListChecks, Wallet } from 'lucide-react';
+import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
+import { requireAuth } from '~/services/auth.server';
+import { ApiError, apiRequest, settle } from '~/services/api.server';
+import { formatDateTime, formatMoney, parseArsNumber } from '~/utils/format';
+
+export const meta: MetaFunction = () => [{ title: 'Caja · Wapsell' }];
+export const handle = { pageHeader: true };
+
+interface CashStatus {
+  caja: { nombre: string; estado: 'ABIERTA' | 'EN_ARQUEO' | 'CERRADA'; fondoFijo: string };
+  aperturaVigente: { montoInicial: string; fechaApertura: string; usuarioId: string } | null;
+}
+interface Movement {
+  id: string;
+  tipo: string;
+  monto: string;
+  descripcion: string | null;
+  createdAt: string;
+}
+interface StaffUser {
+  id: string;
+  nombre: string;
+}
+interface CashCount {
+  efectivoEsperado: string;
+  efectivoContado: string;
+  diferencia: string;
+}
+/** POST /caja/arqueo answers the stored count plus whether the difference needs an authorization. */
+interface CashCountAnswer {
+  arqueo: CashCount;
+  requiereAutorizacion: boolean;
+}
+
+/**
+ * After a shift count the API leaves the register EN_ARQUEO (the opening is still current) and
+ * only accepts closing it; it is neither open for movements nor closed for a new opening.
+ */
+export function cashState(estado: string | undefined) {
+  if (estado === 'ABIERTA') return { key: 'open', label: 'Abierta', tone: 'ws-chip--success' } as const;
+  if (estado === 'EN_ARQUEO') return { key: 'counted', label: 'En arqueo', tone: 'ws-chip--warning' } as const;
+  return { key: 'closed', label: 'Cerrada', tone: 'ws-chip--muted' } as const;
+}
+
+/** Manual movement types accepted by POST /caja/movimientos (RegisterMovementDto). */
+export const MOVEMENT_TYPES = [
+  { value: 'Ingreso', label: 'Ingreso de efectivo' },
+  { value: 'Egreso', label: 'Egreso' },
+  { value: 'Gasto', label: 'Gasto' },
+  { value: 'Retiro', label: 'Retiro' },
+];
+const OUTFLOWS = new Set(['Egreso', 'Gasto', 'Retiro']);
+
+/** The shift's numbers for the cards: what came in, what went out, and the cash the drawer should hold. */
+export function shiftTotals(initial: number, movements: ReadonlyArray<{ tipo: string; monto: string }>) {
+  let inflow = 0;
+  let outflow = 0;
+  for (const movement of movements) {
+    const value = Number(movement.monto) || 0;
+    if (OUTFLOWS.has(movement.tipo)) outflow += value;
+    else inflow += value;
+  }
+  return { inflow, outflow, expected: initial + inflow - outflow };
+}
+
+function cashLead(stateKey: string, opening: CashStatus['aperturaVigente']): string {
+  if (stateKey === 'open' && opening) {
+    return `Abierta desde ${formatDateTime(opening.fechaApertura)} con ${formatMoney(opening.montoInicial)}. Registrá gastos y retiros, y hacé el arqueo al cambiar de turno.`;
+  }
+  if (stateKey === 'counted') return 'El arqueo del turno ya está registrado. Falta cerrar la caja.';
+  return 'La caja está cerrada. Abrila con el efectivo inicial para empezar a cobrar en efectivo.';
+}
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const token = await requireAuth(request);
+  const status = await settle(apiRequest<CashStatus>(token, '/caja/estado'));
+  const open = status?.caja.estado === 'ABIERTA';
+  const [movements, staff] = await Promise.all([
+    open ? settle(apiRequest<Movement[]>(token, '/caja/movimientos')) : Promise.resolve([] as Movement[]),
+    open ? settle(apiRequest<StaffUser[]>(token, '/caja/turno/candidatos')) : Promise.resolve([] as StaffUser[]),
+  ]);
+  return json({ status, movements: movements ?? [], staff: staff ?? [] });
+}
+
+type ActionData = { ok: boolean; message: string; count?: CashCount; requiereAutorizacion?: boolean };
+
+const amount = (value: FormDataEntryValue | null) => parseArsNumber(value) ?? Number.NaN;
+
+export async function action({ request }: ActionFunctionArgs) {
+  const token = await requireAuth(request);
+  const form = await request.formData();
+  const intent = form.get('intent');
+  try {
+    switch (intent) {
+      case 'open': {
+        const montoInicial = amount(form.get('montoInicial'));
+        if (!(montoInicial > 0)) return json<ActionData>({ ok: false, message: 'Ingresa un monto inicial mayor a cero.' }, { status: 400 });
+        await apiRequest(token, '/caja/apertura', { method: 'POST', body: JSON.stringify({ montoInicial }) });
+        return json<ActionData>({ ok: true, message: 'Caja abierta.' });
+      }
+      case 'movement': {
+        const monto = amount(form.get('monto'));
+        const tipo = String(form.get('tipo') ?? '');
+        const descripcion = String(form.get('descripcion') ?? '').trim();
+        if (!(monto > 0)) return json<ActionData>({ ok: false, message: 'Ingresa un monto mayor a cero.' }, { status: 400 });
+        await apiRequest(token, '/caja/movimientos', {
+          method: 'POST',
+          body: JSON.stringify({ tipo, monto, ...(descripcion ? { descripcion } : {}) }),
+        });
+        return json<ActionData>({ ok: true, message: 'Movimiento registrado.' });
+      }
+      case 'count': {
+        const efectivoContado = amount(form.get('efectivoContado'));
+        const usuarioEntranteId = String(form.get('usuarioEntranteId') ?? '');
+        if (!(efectivoContado >= 0) || !usuarioEntranteId) {
+          return json<ActionData>({ ok: false, message: 'Elige quién recibe el turno e ingresa el efectivo contado.' }, { status: 400 });
+        }
+        const answer = await apiRequest<CashCountAnswer>(token, '/caja/arqueo', {
+          method: 'POST',
+          body: JSON.stringify({ usuarioEntranteId, efectivoContado }),
+        });
+        return json<ActionData>({
+          ok: true,
+          message: 'Arqueo registrado.',
+          count: answer.arqueo,
+          requiereAutorizacion: answer.requiereAutorizacion,
+        });
+      }
+      case 'close':
+        await apiRequest(token, '/caja/cierre', { method: 'POST' });
+        return json<ActionData>({ ok: true, message: 'Caja cerrada.' });
+      default:
+        return json<ActionData>({ ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    }
+  } catch (error) {
+    if (error instanceof ApiError) return json<ActionData>({ ok: false, message: error.message }, { status: error.status });
+    throw error;
+  }
+}
+
+/** Cash register: open → manual movements → shift count (arqueo) → close (GET/POST /caja/*). */
+export default function CashPage() {
+  const { status, movements, staff } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const busy = navigation.state === 'submitting';
+
+  if (!status) {
+    return (
+      <div className="ws-page ws-page--wide">
+        <PageHeader eyebrow="Caja" title="Caja" />
+        <p className="ws-alert" role="alert">No pudimos cargar la caja. Puede que tu rol no tenga acceso.</p>
+      </div>
+    );
+  }
+
+  const state = cashState(status.caja.estado);
+  const open = state.key === 'open';
+  const opening = status.aperturaVigente;
+  const outgoing = opening?.usuarioId;
+  const candidates = staff.filter((user) => user.id !== outgoing);
+  const totals = shiftTotals(Number(opening?.montoInicial ?? 0), movements);
+  const total = totals.inflow - totals.outflow;
+
+  return (
+    <div className="ws-page ws-page--wide">
+      <PageHeader
+        eyebrow={status.caja.nombre}
+        title="Caja"
+        lead={cashLead(state.key, opening)}
+        action={<span className={`ws-chip ${state.tone} ws-chip--lg`}>{state.label}</span>}
+      />
+
+      {open && opening ? (
+        <KpiCards
+          label="El turno"
+          items={[
+            { icon: Wallet, tone: 'blue', value: formatMoney(opening.montoInicial), label: 'Monto inicial' },
+            { icon: ArrowDownCircle, tone: 'green', value: formatMoney(totals.inflow), label: 'Ingresos', note: 'ventas en efectivo e ingresos' },
+            { icon: ArrowUpCircle, tone: 'red', value: formatMoney(totals.outflow), label: 'Egresos', note: 'gastos, retiros y egresos' },
+            { icon: Banknote, tone: 'yellow', value: formatMoney(totals.expected), label: 'Efectivo esperado', note: 'lo que debería haber' },
+            { icon: ListChecks, tone: 'neutral', value: movements.length, label: 'Movimientos' },
+          ]}
+        />
+      ) : null}
+
+      {result && (
+        <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
+          {result.message}
+          {result.count &&
+            ` Esperado ${formatMoney(result.count.efectivoEsperado)}, contado ${formatMoney(result.count.efectivoContado)}, diferencia ${formatMoney(result.count.diferencia)}.`}
+          {result.requiereAutorizacion && ' La diferencia supera el límite: hace falta una autorización para cerrar la caja.'}
+        </p>
+      )}
+
+      {state.key === 'counted' && (
+        <section className="ws-card" aria-labelledby="close-title">
+          <h2 id="close-title" className="ws-card__title">Cerrar caja</h2>
+          <p className="ws-page__lead">Cerrá la caja para terminar el día. Después se puede volver a abrir con un monto inicial nuevo.</p>
+          <Form method="post">
+            <input type="hidden" name="intent" value="close" />
+            <button className="ws-button ws-button--primary ws-button--auto" disabled={busy}>Cerrar caja</button>
+          </Form>
+        </section>
+      )}
+
+      {state.key === 'closed' && (
+        <section className="ws-card" aria-labelledby="open-title">
+          <h2 id="open-title" className="ws-card__title">Abrir caja</h2>
+          <Form method="post" className="ws-form ws-form--inline">
+            <input type="hidden" name="intent" value="open" />
+            <label className="ws-field">
+              <span className="ws-field__label">Monto inicial</span>
+              <span className="ws-field__control">
+                <input name="montoInicial" inputMode="decimal" required placeholder={String(Number(status.caja.fondoFijo) || '')} />
+              </span>
+            </label>
+            <button className="ws-button ws-button--primary" disabled={busy}>Abrir caja</button>
+          </Form>
+        </section>
+      )}
+
+      {open && (
+        <div className="ws-columns">
+          <section className="ws-card" aria-labelledby="movements-title">
+            <div className="ws-card__head">
+              <h2 id="movements-title" className="ws-card__title">Movimientos del turno</h2>
+              <span className="ws-chip ws-chip--muted">Neto {formatMoney(total)}</span>
+            </div>
+            {movements.length === 0 ? (
+              <div className="ws-empty"><b>Sin movimientos todavía.</b> Las ventas en efectivo y los movimientos manuales aparecen acá.</div>
+            ) : (
+              <div className="ws-table-wrap">
+                <table className="ws-table ws-table--list">
+                  <thead>
+                    <tr>
+                      <th>Hora</th>
+                      <th>Tipo</th>
+                      <th>Descripción</th>
+                      <th className="is-num">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {movements.map((movement) => {
+                      const out = OUTFLOWS.has(movement.tipo);
+                      return (
+                        <tr key={movement.id}>
+                          <td>{formatDateTime(movement.createdAt)}</td>
+                          <td>
+                            <StatusPill tone={out ? 'danger' : 'success'}>{movement.tipo}</StatusPill>
+                          </td>
+                          <td>{movement.descripcion ?? '—'}</td>
+                          <td className="is-num ws-table__strong">
+                            {out ? '−' : '+'}
+                            {formatMoney(movement.monto)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <aside className="ws-stack">
+            <section className="ws-card" aria-labelledby="movement-title">
+              <h2 id="movement-title" className="ws-card__title">Registrar movimiento</h2>
+              {/* Re-keyed after each new movement so the fields start empty again. */}
+              <Form key={movements.length} method="post" className="ws-form">
+                <input type="hidden" name="intent" value="movement" />
+                <label className="ws-field">
+                  <span className="ws-field__label">Tipo</span>
+                  <span className="ws-field__control">
+                    <select name="tipo" defaultValue="Gasto">
+                      {MOVEMENT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+                    </select>
+                  </span>
+                </label>
+                <label className="ws-field">
+                  <span className="ws-field__label">Monto</span>
+                  <span className="ws-field__control"><input name="monto" inputMode="decimal" required /></span>
+                </label>
+                <label className="ws-field">
+                  <span className="ws-field__label">Descripción (opcional)</span>
+                  <span className="ws-field__control"><input name="descripcion" maxLength={200} /></span>
+                </label>
+                <button className="ws-button ws-button--primary" disabled={busy}>Registrar</button>
+              </Form>
+            </section>
+
+            <section className="ws-card" aria-labelledby="count-title">
+              <h2 id="count-title" className="ws-card__title">Arqueo y cambio de turno</h2>
+              {candidates.length === 0 ? (
+                <p className="ws-page__lead">
+                  El arqueo pasa la caja a otra persona del equipo, y cerrar la caja requiere un arqueo previo. Invita a alguien de tu equipo para poder hacerlo.
+                </p>
+              ) : (
+                <Form method="post" className="ws-form">
+                  <input type="hidden" name="intent" value="count" />
+                  <label className="ws-field">
+                    <span className="ws-field__label">Recibe el turno</span>
+                    <span className="ws-field__control">
+                      <select name="usuarioEntranteId" required>
+                        {candidates.map((user) => <option key={user.id} value={user.id}>{user.nombre}</option>)}
+                      </select>
+                    </span>
+                  </label>
+                  <label className="ws-field">
+                    <span className="ws-field__label">Efectivo contado</span>
+                    <span className="ws-field__control"><input name="efectivoContado" inputMode="decimal" required /></span>
+                  </label>
+                  <button className="ws-button ws-button--outline" disabled={busy}>Registrar arqueo</button>
+                </Form>
+              )}
+              <Form method="post">
+                <input type="hidden" name="intent" value="close" />
+                <button className="ws-button ws-button--outline" disabled={busy}>Cerrar caja</button>
+              </Form>
+            </section>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

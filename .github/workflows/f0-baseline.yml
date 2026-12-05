@@ -1,0 +1,106 @@
+name: F0 Baseline — Migration
+
+on:
+  push:
+    branches:
+      - "migration/**"
+    paths:
+      - "apps/api/**"
+      - "apps/wapsell-remix/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".gitignore"
+      - ".github/workflows/f0-baseline.yml"
+  pull_request:
+    branches:
+      - "migration/**"
+    paths:
+      - "apps/api/**"
+      - "apps/wapsell-remix/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/f0-baseline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: f0-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-static:
+    name: API install, Prisma, build, lint and typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked API workspace dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund --workspace=@otrarondamas/api --include-workspace-root
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate --workspace=@otrarondamas/api
+
+      - name: API TypeScript typecheck
+        run: npm run typecheck
+
+      - name: API production build
+        run: npm run build --workspace=@otrarondamas/api
+
+      - name: API ESLint (read-only)
+        run: npm run lint --workspace=@otrarondamas/api
+
+      - name: Verify tracked files were not modified by checks
+        run: git diff --ignore-space-at-eol --exit-code
+
+  frontend:
+    name: Frontend install, typecheck, lint, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/wapsell-remix
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package-lock.json
+
+      - name: Install locked frontend dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint (read-only)
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Verify tracked files were not modified by checks
+        run: git diff --ignore-space-at-eol --exit-code

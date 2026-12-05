@@ -1,0 +1,5 @@
+{
+  "$comment": "ADR-DAT-020 (INIT-019 PR 4): references between business tables not converted to composite keys yet, and the child tables still without their business column. Only shrinks; see composite-references.spec.ts.",
+  "childrenWithoutBusiness": [],
+  "references": []
+}
