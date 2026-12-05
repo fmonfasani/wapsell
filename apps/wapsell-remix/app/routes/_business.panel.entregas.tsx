@@ -149,10 +149,10 @@ export default function CourierPage() {
           />
           <div className="wc-courier__top">
             {onTheWay ? (
-              <span className={`wc-courier__pill ${sharing === 'on' ? 'is-on' : ''}`} role="status">
+              <output className={`wc-courier__pill ${sharing === 'on' ? 'is-on' : ''}`}>
                 <span aria-hidden="true" className="wc-courier__dot" />
                 {SHARING_TEXT[sharing]}
-              </span>
+              </output>
             ) : (
               <span className="wc-courier__pill">Para retirar en el local</span>
             )}

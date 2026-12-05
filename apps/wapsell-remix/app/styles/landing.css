@@ -203,6 +203,16 @@
 
 .fc-swatches { display: flex; gap: 10px; }
 .fc-swatches span { width: 30px; height: 30px; border-radius: 50%; animation: fc-rise .4s both ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-alert,
+  .fc-alert--ok,
+  .fc-map__route,
+  .fc-map__rider,
+  .fc-swatches span {
+    animation: none !important;
+  }
+}
 .fc-swatches .is-on { box-shadow: 0 0 0 3px var(--lp-card), 0 0 0 5px var(--lp-ink); }
 .fc-storeprev { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--lp-line); border-radius: var(--radius-card); }
 .fc-storeprev__logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #0f766e; color: #fff; font-weight: 700; font-size: 13px; }

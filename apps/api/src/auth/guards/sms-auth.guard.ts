@@ -17,7 +17,7 @@ import type { AuthenticatedUser } from '../auth.types';
 export class SMSAuthGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
-  async canActivate(context: ExecutionContext): Promise<boolean> {
+  canActivate(context: ExecutionContext): Promise<boolean> {
     const request: Request = context.switchToHttp().getRequest();
     const user = request.user as AuthenticatedUser | undefined;
 

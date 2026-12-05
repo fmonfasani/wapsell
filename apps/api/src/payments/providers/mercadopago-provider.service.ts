@@ -15,9 +15,9 @@ function digestsMatch(expected: string, received: string): boolean {
  */
 @Injectable()
 export class MercadoPagoProviderService implements IPaymentProvider {
-  private accessToken: string;
-  private publicKey: string;
-  private webhookToken: string;
+  private readonly accessToken: string;
+  private readonly publicKey: string;
+  private readonly webhookToken: string;
 
   constructor() {
     this.accessToken = process.env.MERCADOPAGO_ACCESS_TOKEN || 'APP_USR_test_mock';

@@ -320,7 +320,7 @@ export class NegocioService {
   }
 
   /** Writes the brand and its audit entry in one transaction. */
-  private async saveBrand(
+  private saveBrand(
     companyId: string,
     userId: string,
     accion: 'NEGOCIO_MARCA' | 'NEGOCIO_LOGO',

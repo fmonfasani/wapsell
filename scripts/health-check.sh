@@ -198,7 +198,7 @@ EOF
 DISK_STATUS=$(echo "$RESOURCES" | grep "^disk:" | cut -d: -f2)
 MEM_STATUS=$(echo "$RESOURCES" | grep "^memory:" | cut -d: -f2)
 
-if [ "$DISK_STATUS" = "ok" ]; then
+if [[ "$DISK_STATUS" = "ok" ]]; then
   log_info "Disk space healthy"
 else
   log_warn "Disk usage high"
