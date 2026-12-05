@@ -29,6 +29,21 @@ jobs:
             --data-urlencode 'ps=500' \
             --data-urlencode 'p=1' |
             jq '{total: .paging.total, issues: [.issues[] | {key, type, severity, rule, component, line, message}]}'
+      - name: Read current Sonar Quality Gate status
+        env:
+          PROJECT_KEY: fmonfasani_wapsell
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -euo pipefail
+          auth_args=()
+          if [ -n "${SONAR_TOKEN}" ]; then
+            auth_args=(--user "${SONAR_TOKEN}:")
+          fi
+          curl --fail --silent --show-error "${auth_args[@]}" --get 'https://sonarcloud.io/api/qualitygates/project_status' \
+            --data-urlencode "projectKey=${PROJECT_KEY}" \
+            --data-urlencode "pullRequest=${PR_NUMBER}" |
+            jq '{status: .projectStatus.status, conditions: [.projectStatus.conditions[] | {status, metricKey, comparator, errorThreshold, actualValue}]}'
       - name: Fetch recent Sonar analysis tasks
         env:
           PROJECT_KEY: fmonfasani_wapsell
