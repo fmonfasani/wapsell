@@ -617,7 +617,7 @@ describe('S-V1-STORE-01 — Store + Customer Auth (AS-IS characterization, HTTP,
 
   it('STORE-05b: tracking de un pedido propio de A sin token → 200 con la forma mínima AS-IS', async () => {
     const res = await request(BASE).get(`${storeA()}/pedidos/${trackedOrder}`).expect(200);
-    expect(Object.keys(res.body).sort()).toEqual(['createdAt', 'estado', 'id', 'items', 'total']);
+    expect(Object.keys(res.body).sort((a, b) => a.localeCompare(b))).toEqual(['createdAt', 'estado', 'id', 'items', 'total']);
     expect(res.body).toMatchObject({ id: trackedOrder, estado: 'RECIBIDO' });
     expect(res.body.items).toEqual(
       expect.arrayContaining([
