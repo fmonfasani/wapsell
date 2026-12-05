@@ -98,6 +98,28 @@ async function todaySales(token: string, since: string): Promise<SaleRow[]> {
 
 type ActionData = { intent: string; ok: boolean; message?: string; total?: string; lineas?: QuoteLine[] };
 
+async function registerSalePayment(
+  token: string,
+  sale: { id: string; total: string },
+  payment: Extract<ReturnType<typeof paymentFrom>, { ok: true }>,
+  saleKey: string,
+) {
+  const base = `/panel/ventas/${sale.id}`;
+  try {
+    await apiRequest(token, `/ventas/${sale.id}/pagos`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...paymentBody(payment, saleKey ? `${saleKey}-pago` : undefined),
+        monto: Number(sale.total),
+      }),
+    });
+    return null;
+  } catch (error) {
+    const reason = error instanceof ApiError ? saleErrorMessage(error.message) : 'No pudimos registrar el pago.';
+    return redirect(`${base}?pago=pendiente&motivo=${encodeURIComponent(reason)}`);
+  }
+}
+
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
@@ -144,20 +166,11 @@ export async function action({ request }: ActionFunctionArgs) {
       method: 'POST',
       body: JSON.stringify({ ...body, idempotencyKey: saleKey || undefined }),
     });
-    const base = `/panel/ventas/${sale.id}`;
-    try {
-      // The sale's own total, in case prices changed between the quote and the sale.
-      await apiRequest(token, `/ventas/${sale.id}/pagos`, {
-        method: 'POST',
-        // Derived from the sale's key: a resubmitted checkout returns the same sale and payment.
-        body: JSON.stringify({ ...paymentBody(payment, saleKey ? `${saleKey}-pago` : undefined), monto: Number(sale.total) }),
-      });
-    } catch (error) {
-      // The sale exists (stock taken): finish charging it from its page.
-      const reason = error instanceof ApiError ? saleErrorMessage(error.message) : 'No pudimos registrar el pago.';
-      return redirect(`${base}?pago=pendiente&motivo=${encodeURIComponent(reason)}`);
-    }
-    return redirect(`${base}?nueva=1`);
+    // The sale's own total is used in case prices changed between the quote and the sale.
+    // A failed charge leaves the created sale available for payment from its detail page.
+    const paymentFailure = await registerSalePayment(token, sale, payment, saleKey);
+    if (paymentFailure) return paymentFailure;
+    return redirect(`/panel/ventas/${sale.id}?nueva=1`);
   } catch (error) {
     if (error instanceof ApiError) {
       return json<ActionData>({ intent, ok: false, message: saleErrorMessage(error.message, lines) }, { status: error.status });
