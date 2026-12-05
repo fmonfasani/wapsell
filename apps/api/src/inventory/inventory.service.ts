@@ -26,6 +26,13 @@ type CompanyScopedTx = Parameters<Parameters<CompanyScopedClient['$transaction']
  * person on a batch they choose — it does not replace or imitate the
  * automatic deduction.
  */
+type DeductStockOptions = {
+  reason: string;
+  referenceId: string;
+  userId: string | null;
+  reservedByOthers?: number;
+};
+
 @Injectable()
 export class InventoryService {
   constructor(private readonly prismaFactory: CompanyScopedPrismaService) {}
@@ -345,11 +352,9 @@ export class InventoryService {
     companyId: string,
     productId: string,
     requiredQuantity: number,
-    reason: string,
-    referenceId: string,
-    userId: string | null,
-    reservedByOthers = 0,
+    options: DeductStockOptions,
   ): Promise<boolean> {
+    const { reason, referenceId, userId, reservedByOthers = 0 } = options;
     // OR-B4-046 rule 9: lots with a date leave first expiring first (FEFO); lots without a date
     // (products that do not control expiry) leave in arrival order (FIFO).
     const batches = await tx.lote.findMany({

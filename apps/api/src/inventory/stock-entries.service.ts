@@ -414,15 +414,11 @@ export class StockEntriesService {
               });
             } else if (difference.isNegative()) {
               // What is missing leaves like a sale would: the oldest first (FIFO).
-              await this.inventory.deductStock(
-                tx,
-                companyId,
-                product.id,
-                difference.abs().toNumber(),
+              await this.inventory.deductStock(tx, companyId, product.id, difference.abs().toNumber(), {
                 reason,
-                countId,
+                referenceId: countId,
                 userId,
-              );
+              });
             } else {
               // What appeared goes to the newest lot; a product without lots gets its first one.
               const newest = lots

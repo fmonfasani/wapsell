@@ -687,15 +687,11 @@ export class OrdersService {
       const pending = round4(want.cantidad - (out.get(productId) ?? 0));
       if (pending > 0) {
         // NOSONAR: keep inventory deductions sequential within the transaction.
-        await this.inventoryService.deductStock(
-          tx,
-          companyId,
-          productId,
-          pending,
-          'Venta',
-          orderId,
+        await this.inventoryService.deductStock(tx, companyId, productId, pending, {
+          reason: 'Venta',
+          referenceId: orderId,
           userId,
-        );
+        });
       }
     }
   }

@@ -30,7 +30,11 @@ describe('InventoryService.deductStock', () => {
     const tx = makeTx(0);
 
     await expect(
-      service.deductStock(tx as never, 'company-a', 'product-a', 3, 'Venta', 'sale-a', 'user-a'),
+      service.deductStock(tx as never, 'company-a', 'product-a', 3, {
+        reason: 'Venta',
+        referenceId: 'sale-a',
+        userId: 'user-a',
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(tx.lote.updateMany).toHaveBeenCalledWith({
@@ -48,15 +52,11 @@ describe('InventoryService.deductStock', () => {
   it('records a stock movement only after a successful conditional deduction', async () => {
     const tx = makeTx(1);
 
-    await service.deductStock(
-      tx as never,
-      'company-a',
-      'product-a',
-      3,
-      'Venta',
-      'sale-a',
-      'user-a',
-    );
+    await service.deductStock(tx as never, 'company-a', 'product-a', 3, {
+      reason: 'Venta',
+      referenceId: 'sale-a',
+      userId: 'user-a',
+    });
 
     expect(tx.movimientoStock.create).toHaveBeenCalledTimes(1);
     expect(tx.movimientoStock.create).toHaveBeenCalledWith({

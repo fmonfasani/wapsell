@@ -264,10 +264,12 @@ export class SalesService {
           companyId,
           item.productoId,
           item.cantidad,
-          'Venta',
-          sale.id,
-          userId,
-          reserved.get(item.productoId) ?? 0,
+          {
+            reason: 'Venta',
+            referenceId: sale.id,
+            userId,
+            reservedByOthers: reserved.get(item.productoId) ?? 0,
+          },
         );
         if (hasExpiredBatchNow) {
           productsWithExpiredBatch.add(item.productoId);
