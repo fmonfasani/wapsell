@@ -755,7 +755,7 @@ describe('P11-1: Payment Gateway Integration Tests', () => {
         moneda: 'ARS',
       });
 
-      const confirmResult = await paymentService.confirmPayment(testEmpresa.id, {
+      await paymentService.confirmPayment(testEmpresa.id, {
         clientSecret: createResult.clientSecret,
         ultimosDigitos: '4242',
         metodo: 'CARD',

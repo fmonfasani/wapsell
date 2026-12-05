@@ -20,6 +20,7 @@ NC='\033[0m'
 
 # Configuration
 API_BASE_URL="${API_BASE_URL:-http://localhost:3001/businesses/otrarondamas/api}"
+CATALOG_PRODUCTS_PATH="$CATALOG_PRODUCTS_PATH"
 SELLER_EMAIL="${SELLER_EMAIL:-vendedor@otrarondamas.test}"
 SELLER_PASSWORD="${SELLER_PASSWORD:-AdminTest123!@#}"
 
@@ -97,10 +98,10 @@ HTTP_CODE=$(echo "$PROD_RESPONSE" | tail -n1)
 BODY=$(echo "$PROD_RESPONSE" | head -n-1)
 
 if [ "$HTTP_CODE" = "200" ]; then
-    log_test "PASS" "List Products" "/catalogo/productos" "200" "$HTTP_CODE"
+    log_test "PASS" "List Products" "$CATALOG_PRODUCTS_PATH" "200" "$HTTP_CODE"
 else
     ERROR_MSG=$(echo "$BODY" | grep -o '"message":"[^"]*' | cut -d'"' -f4 | head -1)
-    log_test "FAIL" "List Products" "/catalogo/productos" "200" "$HTTP_CODE" "$ERROR_MSG"
+    log_test "FAIL" "List Products" "$CATALOG_PRODUCTS_PATH" "200" "$HTTP_CODE" "$ERROR_MSG"
 fi
 
 echo "" | tee -a "$REPORT_FILE"
@@ -118,12 +119,12 @@ HTTP_CODE=$(echo "$CREATE_PROD_RESPONSE" | tail -n1)
 BODY=$(echo "$CREATE_PROD_RESPONSE" | head -n-1)
 
 if [ "$HTTP_CODE" = "403" ]; then
-    log_test "PASS" "Create Product (DENIED)" "/catalogo/productos" "403" "$HTTP_CODE"
+    log_test "PASS" "Create Product (DENIED)" "$CATALOG_PRODUCTS_PATH" "403" "$HTTP_CODE"
 elif [ "$HTTP_CODE" = "401" ]; then
-    log_test "PASS" "Create Product (DENIED)" "/catalogo/productos" "403" "$HTTP_CODE"
+    log_test "PASS" "Create Product (DENIED)" "$CATALOG_PRODUCTS_PATH" "403" "$HTTP_CODE"
 else
     ERROR_MSG=$(echo "$BODY" | grep -o '"message":"[^"]*' | cut -d'"' -f4 | head -1)
-    log_test "FAIL" "Create Product (DENIED)" "/catalogo/productos" "403" "$HTTP_CODE" "$ERROR_MSG"
+    log_test "FAIL" "Create Product (DENIED)" "$CATALOG_PRODUCTS_PATH" "403" "$HTTP_CODE" "$ERROR_MSG"
 fi
 
 echo "" | tee -a "$REPORT_FILE"

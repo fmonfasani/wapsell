@@ -216,6 +216,7 @@ export default function MercaderiaPage() {
   const saved = searchParams.get('guardado') === '1';
   const photosResult = photosNotice(searchParams.get('fotos'));
   const categoryName = category ? data.hierarchy.familias.find((f) => f.id === category)?.nombre ?? 'la categoría' : null;
+  const statusLabel = status === 'activos' ? 'activos' : status === 'inactivos' ? 'inactivos' : '';
   const pickable = can.editProducts ? data.products.filter((p) => p.activo || p.publicado).map((p) => p.id) : [];
   const allPicked = pickable.length > 0 && pickable.every((id) => picked.includes(id));
   const toggle = (id: string) => setPicked((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
@@ -228,7 +229,7 @@ export default function MercaderiaPage() {
           <h1 className="ws-page__title">Mercadería</h1>
           <p className="ws-page__lead">
             {data.total} {data.total === 1 ? 'producto' : 'productos'}
-            {status === 'activos' ? ' activos' : status === 'inactivos' ? ' inactivos' : ''}
+            {statusLabel ? ` ${statusLabel}` : ''}
             {categoryName ? ` en ${categoryName}` : ''}. Tu tienda muestra {data.published} de {data.activeCount}{' '}
             {data.activeCount === 1 ? 'producto activo' : 'productos activos'}.
           </p>
