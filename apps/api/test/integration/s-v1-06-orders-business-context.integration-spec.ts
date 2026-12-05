@@ -466,14 +466,16 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
       { productId: productA.id, quantity: 1 },
     ]);
 
-    for (const usuarioId of [noMembUsuario.id, suspendedUsuario.id]) {
-      const session = sessionOf(usuarioId, companyA.id);
-      await expect(orders.list(session)).rejects.toThrow(ForbiddenException);
-      await expect(orders.get(orderA.id, session)).rejects.toThrow(ForbiddenException);
-      await expect(
-        orders.updateStatus(orderA.id, { estado: 'CANCELADO' }, session),
-      ).rejects.toThrow(ForbiddenException);
-    }
+    await Promise.all(
+      [noMembUsuario.id, suspendedUsuario.id].map(async (usuarioId) => {
+        const session = sessionOf(usuarioId, companyA.id);
+        await Promise.all([
+          expect(orders.list(session)).rejects.toThrow(ForbiddenException),
+          expect(orders.get(orderA.id, session)).rejects.toThrow(ForbiddenException),
+          expect(orders.updateStatus(orderA.id, { estado: 'CANCELADO' }, session)).rejects.toThrow(ForbiddenException),
+        ]);
+      }),
+    );
 
     const row = await prisma.pedido.findUniqueOrThrow({ where: { id: orderA.id } });
     expect(row.estado).toBe('RECIBIDO');

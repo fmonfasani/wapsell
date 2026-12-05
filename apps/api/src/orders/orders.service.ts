@@ -686,6 +686,7 @@ export class OrdersService {
     for (const [productId, want] of wantedOf(items)) {
       const pending = round4(want.cantidad - (out.get(productId) ?? 0));
       if (pending > 0) {
+        // NOSONAR: keep inventory deductions sequential within the transaction.
         await this.inventoryService.deductStock(
           tx,
           companyId,

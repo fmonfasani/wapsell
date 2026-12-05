@@ -1025,29 +1025,21 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
     // A customer token carries no permissions in production (403 from
     // PermissionsGuard); the second variant forges the permissions to prove
     // BusinessContext rejects non-usuario identities on its own.
-    for (const permissions of [[], ['ventas.crear', 'ventas.ver']]) {
+    const authorizationChecks = [[], ['ventas.crear', 'ventas.ver']].map((permissions) => {
       const auth = bearer(customerA.id, companyA.id, permissions, 'cliente');
       const body = { canal: 'presencial', items: [{ productoId: productA.id, cantidad: 1 }] };
-      await request(BASE).get('/ventas/productos?search=ab').set('Authorization', auth).expect(403);
-      await request(BASE)
-        .post('/ventas/cotizacion')
-        .set('Authorization', auth)
-        .send(body)
-        .expect(403);
-      await request(BASE).post('/ventas').set('Authorization', auth).send(body).expect(403);
-      await request(BASE).get('/ventas').set('Authorization', auth).expect(403);
-      await request(BASE).get(`/ventas/${saleA.id}`).set('Authorization', auth).expect(403);
-      await request(BASE)
-        .get(`/ventas/${saleA.id}/comprobante`)
-        .set('Authorization', auth)
-        .expect(403);
-      await request(BASE)
-        .post(`/ventas/${saleA.id}/pagos`)
-        .set('Authorization', auth)
-        .send({ medio: 'transferencia', monto: 1 })
-        .expect(403);
-      await request(BASE).get(`/ventas/${saleA.id}/pagos`).set('Authorization', auth).expect(403);
-    }
+      return Promise.all([
+        request(BASE).get('/ventas/productos?search=ab').set('Authorization', auth).expect(403),
+        request(BASE).post('/ventas/cotizacion').set('Authorization', auth).send(body).expect(403),
+        request(BASE).post('/ventas').set('Authorization', auth).send(body).expect(403),
+        request(BASE).get('/ventas').set('Authorization', auth).expect(403),
+        request(BASE).get(`/ventas/${saleA.id}`).set('Authorization', auth).expect(403),
+        request(BASE).get(`/ventas/${saleA.id}/comprobante`).set('Authorization', auth).expect(403),
+        request(BASE).post(`/ventas/${saleA.id}/pagos`).set('Authorization', auth).send({ medio: 'transferencia', monto: 1 }).expect(403),
+        request(BASE).get(`/ventas/${saleA.id}/pagos`).set('Authorization', auth).expect(403),
+      ]);
+    });
+    await Promise.all(authorizationChecks);
     expect(await prisma.pago.count({ where: { ventaId: saleA.id } })).toBe(0);
   });
 

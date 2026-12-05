@@ -104,12 +104,16 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
       orderBy: { proximoIntento: 'asc' },
       take: 10,
     });
-    for (const refund of due) {
-      const claimed = await this.prisma.reembolsoPedido.updateMany({
-        where: { id: refund.id, estado: 'PENDIENTE', proximoIntento: refund.proximoIntento },
-        data: { proximoIntento: new Date(now.getTime() + LEASE_MS) },
-      });
-      if (claimed.count === 1) await this.attempt(refund); // NOSONAR: one after another
+    const claims = await Promise.all(
+      due.map((refund) =>
+        this.prisma.reembolsoPedido.updateMany({
+          where: { id: refund.id, estado: 'PENDIENTE', proximoIntento: refund.proximoIntento },
+          data: { proximoIntento: new Date(now.getTime() + LEASE_MS) },
+        }),
+      ),
+    );
+    for (const [index, claim] of claims.entries()) {
+      if (claim.count === 1) await this.attempt(due[index]); // NOSONAR: payment provider calls stay sequential
     }
   }
 

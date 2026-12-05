@@ -66,7 +66,7 @@ describe('P19-7 — stock: ubicación principal por negocio', () => {
   });
 
   afterAll(async () => {
-    for (const empresaId of [company, other]) {
+    const cleanupCompany = async (empresaId: string) => {
       await prisma.lote.deleteMany({ where: { empresaId } });
       await prisma.producto.deleteMany({ where: { empresaId } });
       await prisma.subtipo.deleteMany({ where: { empresaId } });
@@ -75,7 +75,8 @@ describe('P19-7 — stock: ubicación principal por negocio', () => {
       await prisma.familia.deleteMany({ where: { empresaId } });
       // OR-B4-050: the business's locations go with it.
       await prisma.empresa.deleteMany({ where: { id: empresaId } });
-    }
+    };
+    await Promise.all([company, other].map(cleanupCompany));
     await prisma.$disconnect();
   });
 
