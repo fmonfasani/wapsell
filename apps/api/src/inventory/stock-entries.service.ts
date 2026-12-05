@@ -63,6 +63,10 @@ function lotName(kind: 'INI' | 'CONTEO', operationId: string, row: number, now: 
 }
 
 /** The first names of a list of products, for a message. */
+function operationVerb(count: number): string {
+  return count === 1 ? 'tuvo' : 'tuvieron';
+}
+
 function namesOf(names: string[]) {
   const shown = names.slice(0, 3).join(', ');
   return names.length > 3 ? `${shown} y ${names.length - 3} más` : shown;
@@ -242,7 +246,7 @@ export class StockEntriesService {
           if (blocked.length > 0) {
             throw new ConflictException(
               `${namesOf(blocked.map((p) => `«${p.nombre}»`))} ya ${
-                blocked.length === 1 ? 'tuvo' : 'tuvieron'
+                operationVerb(blocked.length)
               } ventas, compras o ajustes: corregí su stock con un conteo físico.`,
             );
           }
