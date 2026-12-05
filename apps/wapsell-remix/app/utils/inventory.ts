@@ -150,11 +150,11 @@ export interface Purchase {
 
 /** Mirrors the canonical matrix (the API still decides). */
 export function inventoryAbilities(role: string) {
-  const stockRoles = ['OWNER', 'ADMIN', 'GESTOR_DE_STOCK'];
+  const stockRoles = new Set(['OWNER', 'ADMIN', 'GESTOR_DE_STOCK']);
   return {
-    adjust: stockRoles.includes(role),
-    setMinimum: stockRoles.includes(role),
-    purchases: stockRoles.includes(role),
+    adjust: stockRoles.has(role),
+    setMinimum: stockRoles.has(role),
+    purchases: stockRoles.has(role),
   };
 }
 
