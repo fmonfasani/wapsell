@@ -738,32 +738,27 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
     const saleA = await mkSale(companyA.id, usuarioA.id, productA.id);
 
     await Promise.all(
-      [noMembUsuario.id, suspendedUsuario.id].map(async (usuarioId) => {
+      [noMembUsuario.id, suspendedUsuario.id].map((usuarioId) => {
         const session = sessionOf(usuarioId, companyA.id);
-        await Promise.all([
-          await expect(sales.searchProducts('S-V1-07', session)).rejects.toThrow(ForbiddenException);
-          await expect(
-          sales.quote(
-          { canal: 'presencial', items: [{ productoId: productA.id, cantidad: 1 }] },
-          session,
-          ),
-          ).rejects.toThrow(ForbiddenException);
-          await expect(
-          sales.create(
-          { canal: 'presencial', items: [{ productoId: productA.id, cantidad: 1 }] },
-          session,
-          ),
-          ).rejects.toThrow(ForbiddenException);
-          await expect(sales.findAll({}, session)).rejects.toThrow(ForbiddenException);
-          await expect(sales.findOne(saleA.id, session)).rejects.toThrow(ForbiddenException);
-          await expect(sales.getReceipt(saleA.id, session)).rejects.toThrow(ForbiddenException);
-          await expect(
-          payments.create(saleA.id, { medio: 'transferencia', monto: 1 }, session),
-          ).rejects.toThrow(ForbiddenException);
-          await expect(
-          payments.create(saleA.id, { medio: 'transferencia', monto: 1 }, session),
-          ).rejects.toThrow(ForbiddenException);
-          await expect(payments.findAll(saleA.id, session)).rejects.toThrow(ForbiddenException);
+        return Promise.all([
+          expect(sales.searchProducts('S-V1-07', session)).rejects.toThrow(ForbiddenException),
+          expect(
+            sales.quote(
+              { canal: 'presencial', items: [{ productoId: productA.id, cantidad: 1 }] },
+              session,
+            ),
+          ).rejects.toThrow(ForbiddenException),
+          expect(
+            sales.create(
+              { canal: 'presencial', items: [{ productoId: productA.id, cantidad: 1 }] },
+              session,
+            ),
+          ).rejects.toThrow(ForbiddenException),
+          expect(sales.findAll({}, session)).rejects.toThrow(ForbiddenException),
+          expect(sales.findOne(saleA.id, session)).rejects.toThrow(ForbiddenException),
+          expect(sales.getReceipt(saleA.id, session)).rejects.toThrow(ForbiddenException),
+          expect(payments.create(saleA.id, { medio: 'transferencia', monto: 1 }, session)).rejects.toThrow(ForbiddenException),
+          expect(payments.findAll(saleA.id, session)).rejects.toThrow(ForbiddenException),
         ]);
       }),
     );
