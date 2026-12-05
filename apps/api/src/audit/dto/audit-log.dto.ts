@@ -49,7 +49,7 @@ export class AuditLogDto {
   })
   cambios_resumidos?: string;
 
-  @ApiProperty({ example: '192.168.1.100', required: false })
+  @ApiProperty({ example: '192.0.2.1', required: false })
   ip_address?: string;
 
   @ApiProperty({ example: null, required: false })
