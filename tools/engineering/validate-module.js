@@ -36,7 +36,18 @@ function runWorkspaceScripts(workspace, action) {
       continue;
     }
     const args = ['run', script, '--workspace', workspace.pkg.name];
-    const result = spawnSync('npm', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const nodeDirectory = path.dirname(process.execPath);
+    const npmCliCandidates = [
+      path.resolve(nodeDirectory, '../lib/node_modules/npm/bin/npm-cli.js'),
+      path.resolve(nodeDirectory, 'node_modules/npm/bin/npm-cli.js'),
+    ];
+    const npmCli = npmCliCandidates.find((candidate) => fs.existsSync(candidate));
+    if (!npmCli) throw new Error('Could not resolve npm CLI beside the active Node.js executable.');
+    const result = spawnSync(process.execPath, [npmCli, ...args], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     results.push({ script, command: ['npm', ...args].join(' '), exitCode: result.status,
       status: result.status === 0 ? 'PASS' : 'FAIL', stdout: (result.stdout || '').slice(-12000),
       stderr: (result.stderr || '').slice(-12000), spawnError: result.error ? result.error.message : undefined });
