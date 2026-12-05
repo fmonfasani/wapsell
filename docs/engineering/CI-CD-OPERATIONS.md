@@ -1,7 +1,7 @@
 # CI/CD Operations Runbook
 
 **Last reviewed:** 2026-12-04  
-**Repository:** `fmonfasani/otrarondamas`
+**Repository:** `fmonfasani/wapsell`
 
 ## Source of truth
 

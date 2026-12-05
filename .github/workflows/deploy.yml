@@ -216,7 +216,7 @@ jobs:
     # Privileged deployment is allowed only from trusted repository events.
     # Never check out or execute a fork's code in a job with production secrets.
     if: >-
-      github.repository == 'fmonfasani/otrarondamas' &&
+      github.repository == 'fmonfasani/wapsell' &&
       ((github.event_name == 'workflow_run' &&
         github.event.workflow_run.head_branch == 'main' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&

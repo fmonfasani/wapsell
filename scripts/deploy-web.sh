@@ -23,7 +23,7 @@
 set -euo pipefail
 
 SHA="${1:?usage: deploy-web.sh <git-sha>}"
-REPO="https://github.com/fmonfasani/OtraRondaMas.git"
+REPO="https://github.com/fmonfasani/wapsell.git"
 BUILD_DIR="/opt/wapsell-build-${SHA}"
 STATE_DIR="/opt/wapsell-web"
 SECRET_FILE="${STATE_DIR}/session-secret"

@@ -26,7 +26,7 @@
 set -euo pipefail
 
 SHA="${1:?usage: deploy-docker.sh <git-sha>}"
-REPO="https://github.com/fmonfasani/OtraRondaMas.git"
+REPO="https://github.com/fmonfasani/wapsell.git"
 COMPOSE_DIR="/opt/wapsell"
 COMPOSE_FILE="docker-compose.wapsell.core.yml"
 PROJECT="wapsell"
