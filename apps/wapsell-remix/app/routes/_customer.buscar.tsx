@@ -91,6 +91,9 @@ export default function Buscar() {
           onClick={(e) => {
             if (e.target === e.currentTarget) e.currentTarget.open = false;
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') filters.current?.removeAttribute('open');
+          }}
         >
           <summary>
             <SlidersHorizontal size={15} aria-hidden="true" /> Filtros
