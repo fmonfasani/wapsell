@@ -68,7 +68,7 @@ describe('Ubicación del negocio en el mapa', () => {
       res.setHeader('Content-Type', 'application/json');
       if (req.url?.startsWith('/api/direcciones')) {
         const found =
-          new URL(req.url, 'http://georef').searchParams.get('direccion') === 'Córdoba 1000';
+          new URL(req.url, 'https://georef').searchParams.get('direccion') === 'Córdoba 1000';
         res.end(
           JSON.stringify({
             direcciones: found
