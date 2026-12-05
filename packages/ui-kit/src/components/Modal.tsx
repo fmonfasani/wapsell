@@ -140,6 +140,9 @@ export const Modal: React.FC<ModalProps> & {
       role="dialog"
       aria-modal="true"
       onClick={handleBackdropClick}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') closeModal();
+      }}
     >
       <div
         ref={contentRef}
