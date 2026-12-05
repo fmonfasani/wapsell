@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { IPaymentProvider } from '../interfaces/payment-provider.interface';
-import * as crypto from 'crypto';
+import * as crypto from 'node:crypto';
 
 // Constant-time comparison of two hex digests; false on any length mismatch.
 function digestsMatch(expected: string, received: string): boolean {
