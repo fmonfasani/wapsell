@@ -1,0 +1,452 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { recordAudit } from '../auditoria/audit-catalog';
+import { pricingSettingsOf, type PricingSettings } from './pricing-settings';
+import { locationOf, type StoreLocation } from './ubicacion';
+import { deliveryOf, WAPSELL_DELIVERY, type DeliverySettings } from './envio';
+import { randomUUID } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
+import { photoPath, sniffPhoto } from '../catalog/product-photos';
+import { requirePhotoDir } from '../catalog/product-photos.service';
+import {
+  brandOf,
+  FOOTER_MAX,
+  initialsOf,
+  logoText,
+  LOGO_SHAPES,
+  paletteOf,
+  PALETTES,
+  publicBrand,
+  storedBrand,
+  type Brand,
+  type LogoShape,
+} from './marca';
+
+/** The logo file: a little smaller than a product photo is enough. */
+export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
+/** What the Owner changes in «Tu marca» (everything optional; what is missing stays). */
+export type BrandChange = {
+  paleta?: string;
+  /** A generated logo; null removes the logo (an uploaded file is removed with removeLogo). */
+  logoGenerado?: { texto: string; forma: LogoShape } | null;
+  logoEnComprobantes?: boolean;
+  contactoEnComprobantes?: boolean;
+  pie?: string;
+};
+
+/** What a customer can see of the Business: kept in Empresa.configuracion.negocio. */
+export type BusinessContact = {
+  telefono: string;
+  direccion: string;
+  horario: string;
+  descripcion: string;
+};
+
+const CONTACT_KEYS: Array<keyof BusinessContact> = [
+  'telefono',
+  'direccion',
+  'horario',
+  'descripcion',
+];
+
+/** How the store shows the Catálogo: kept in Empresa.configuracion.tienda (OR-B4-046 rule 3). */
+export type StoreSettings = {
+  /** Hide published products without stock; otherwise they show «Sin stock». */
+  ocultarSinStock: boolean;
+  /** Marketplace (Owner, 2026-11-26): shows in Wapsell's explorer; on unless the Owner turns it off. */
+  enExplorador: boolean;
+};
+
+export function storeSettingsOf(configuracion: Prisma.JsonValue | null): StoreSettings {
+  const raw = ((configuracion ?? {}) as { tienda?: Record<string, unknown> }).tienda ?? {};
+  return {
+    ocultarSinStock: raw.ocultarSinStock === true,
+    enExplorador: raw.enExplorador !== false,
+  };
+}
+
+export function contactOf(configuracion: Prisma.JsonValue | null): BusinessContact {
+  const raw = ((configuracion ?? {}) as { negocio?: Record<string, unknown> }).negocio ?? {};
+  return Object.fromEntries(
+    CONTACT_KEYS.map((k) => [k, typeof raw[k] === 'string' ? (raw[k] as string) : '']),
+  ) as BusinessContact;
+}
+
+/**
+ * Ajustes del negocio — its name and the contact details the store shows. The slug (store
+ * address) is not editable here: changing it would break every link already shared.
+ */
+@Injectable()
+export class NegocioService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async get(companyId: string) {
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: companyId },
+      select: { nombre: true, slug: true, configuracion: true },
+    });
+    if (!business) throw new NotFoundException('Negocio no encontrado');
+    return {
+      nombre: business.nombre,
+      slug: business.slug,
+      ...contactOf(business.configuracion),
+      ...storeSettingsOf(business.configuracion),
+      ...pricingSettingsOf(business.configuracion),
+    };
+  }
+
+  /** OR-B4-051 rule 1: the payment-method discounts, kept in configuracion.precios, audited. */
+  async updatePricing(companyId: string, userId: string, data: PricingSettings) {
+    return this.prisma.$transaction(async (tx) => {
+      const business = await tx.empresa.findUnique({
+        where: { id: companyId },
+        select: { configuracion: true },
+      });
+      if (!business) throw new NotFoundException('Negocio no encontrado');
+      const before = pricingSettingsOf(business.configuracion);
+      const after = pricingSettingsOf({ precios: data } as Prisma.JsonValue);
+      const current = (business.configuracion ?? {}) as Record<string, unknown>;
+      await tx.empresa.update({
+        where: { id: companyId },
+        data: { configuracion: { ...current, precios: after } as Prisma.InputJsonValue },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'NEGOCIO_DESCUENTOS_MEDIO_PAGO',
+        entidad: 'Empresa',
+        entidadId: companyId,
+        antes: before,
+        despues: after,
+      });
+      return after;
+    });
+  }
+
+  async update(
+    companyId: string,
+    userId: string,
+    data: { nombre: string } & Partial<BusinessContact> & Partial<StoreSettings>,
+  ) {
+    const before = await this.get(companyId);
+    const nombre = data.nombre.trim();
+    const contact = Object.fromEntries(
+      CONTACT_KEYS.map((k) => [k, (data[k] ?? before[k]).trim()]),
+    ) as BusinessContact;
+    const store: StoreSettings = {
+      ocultarSinStock: data.ocultarSinStock ?? before.ocultarSinStock,
+      enExplorador: data.enExplorador ?? before.enExplorador,
+    };
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const business = await tx.empresa.findUniqueOrThrow({
+          where: { id: companyId },
+          select: { configuracion: true },
+        });
+        const current = (business.configuracion ?? {}) as Record<string, unknown>;
+        const config = {
+          ...current,
+          negocio: contact,
+          tienda: { ...((current.tienda ?? {}) as Record<string, unknown>), ...store },
+        };
+        await tx.empresa.update({
+          where: { id: companyId },
+          data: { nombre, configuracion: config as Prisma.InputJsonValue },
+        });
+        await tx.auditLog.create({
+          data: {
+            empresaId: companyId,
+            usuarioId: userId,
+            accion: 'UPDATE',
+            entidadAfectada: 'Empresa',
+            entidadId: companyId,
+            valoresAnteriores: before,
+            valoresPosteriores: { nombre, ...contact, ...store },
+          },
+        });
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Ya hay otro negocio con ese nombre en Wapsell.');
+      }
+      throw error;
+    }
+    return this.get(companyId);
+  }
+
+  /**
+   * Marketplace, step 4 — the store's place on the map, and what to search it from (the address
+   * of Ajustes and the city and province of the profile).
+   */
+  async location(companyId: string) {
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: companyId },
+      select: { configuracion: true },
+    });
+    if (!business) throw new NotFoundException('Negocio no encontrado');
+    const perfil =
+      ((business.configuracion ?? {}) as { perfil?: Record<string, unknown> }).perfil ?? {};
+    const text = (k: string) => (typeof perfil[k] === 'string' ? (perfil[k] as string) : '');
+    return {
+      ubicacion: locationOf(business.configuracion),
+      sugerida: {
+        direccion: contactOf(business.configuracion).direccion,
+        ciudad: text('ciudad'),
+        provincia: text('provincia'),
+      },
+    };
+  }
+
+  /** The Owner confirms the pin (or removes it with null). Audited. */
+  async setLocation(
+    companyId: string,
+    userId: string,
+    data: Omit<StoreLocation, 'confirmadaAt'> | null,
+    now = new Date(),
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const business = await tx.empresa.findUnique({
+        where: { id: companyId },
+        select: { configuracion: true },
+      });
+      if (!business) throw new NotFoundException('Negocio no encontrado');
+      const before = locationOf(business.configuracion);
+      const after: StoreLocation | null = data
+        ? { ...data, direccion: data.direccion.trim(), confirmadaAt: now.toISOString() }
+        : null;
+      const { ubicacion: _old, ...rest } = (business.configuracion ?? {}) as Record<
+        string,
+        unknown
+      >;
+      void _old;
+      await tx.empresa.update({
+        where: { id: companyId },
+        data: {
+          configuracion: (after ? { ...rest, ubicacion: after } : rest) as Prisma.InputJsonValue,
+        },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'NEGOCIO_UBICACION',
+        entidad: 'Empresa',
+        entidadId: companyId,
+        antes: before,
+        despues: after,
+      });
+      return { ubicacion: after };
+    });
+  }
+
+  /** OR-B4-054 — the store's delivery and pickup, and whether its pin is on the map. */
+  async delivery(companyId: string) {
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: companyId },
+      select: { configuracion: true },
+    });
+    if (!business) throw new NotFoundException('Negocio no encontrado');
+    return {
+      envios: deliveryOf(business.configuracion),
+      ubicacionConfirmada: locationOf(business.configuracion) !== null,
+      minimos: WAPSELL_DELIVERY,
+    };
+  }
+
+  /**
+   * The Owner sets delivery and pickup. Delivery needs the store's pin (the fee is measured from
+   * it) and never costs less than Wapsell's fee. Audited.
+   */
+  async setDelivery(companyId: string, userId: string, data: DeliverySettings) {
+    if (!data.envio && !data.retiro) {
+      throw new BadRequestException('Ofrecé envío, retiro en el local o los dos.');
+    }
+    if (data.base < WAPSELL_DELIVERY.base || data.porKm < WAPSELL_DELIVERY.porKm) {
+      throw new BadRequestException(
+        'El envío no puede costar menos que el de Wapsell: $ 2.500 más $ 500 por km.',
+      );
+    }
+    return await this.prisma.$transaction(async (tx) => {
+      const business = await tx.empresa.findUnique({
+        where: { id: companyId },
+        select: { configuracion: true },
+      });
+      if (!business) throw new NotFoundException('Negocio no encontrado');
+      if (data.envio && !locationOf(business.configuracion)) {
+        throw new BadRequestException(
+          'Para hacer envíos, primero marcá tu negocio en el mapa: el envío se mide desde ahí.',
+        );
+      }
+      const before = deliveryOf(business.configuracion);
+      const after = deliveryOf({ envios: data });
+      const config = (business.configuracion ?? {}) as Record<string, unknown>;
+      await tx.empresa.update({
+        where: { id: companyId },
+        data: { configuracion: { ...config, envios: after } as Prisma.InputJsonValue },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion: 'NEGOCIO_ENVIOS',
+        entidad: 'Empresa',
+        entidadId: companyId,
+        antes: before,
+        despues: after,
+      });
+      return { envios: after };
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Tu marca (Owner decision 2026-12-01): palette, logo and documents, in configuracion.marca.
+
+  private async brandRow(companyId: string) {
+    const business = await this.prisma.empresa.findUnique({
+      where: { id: companyId },
+      select: { nombre: true, configuracion: true },
+    });
+    if (!business) throw new NotFoundException('Negocio no encontrado');
+    return business;
+  }
+
+  /** The brand and the choices the panel offers. */
+  async brand(companyId: string) {
+    const business = await this.brandRow(companyId);
+    return {
+      ...publicBrand(brandOf(business.configuracion)),
+      opciones: { paletas: PALETTES, formas: LOGO_SHAPES, iniciales: initialsOf(business.nombre) },
+    };
+  }
+
+  /** Writes the brand and its audit entry in one transaction. */
+  private async saveBrand(
+    companyId: string,
+    userId: string,
+    accion: 'NEGOCIO_MARCA' | 'NEGOCIO_LOGO',
+    change: (current: Brand) => Brand,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const business = await tx.empresa.findUnique({
+        where: { id: companyId },
+        select: { configuracion: true },
+      });
+      if (!business) throw new NotFoundException('Negocio no encontrado');
+      const before = brandOf(business.configuracion);
+      const after = change(before);
+      const config = (business.configuracion ?? {}) as Record<string, unknown>;
+      await tx.empresa.update({
+        where: { id: companyId },
+        data: { configuracion: { ...config, marca: storedBrand(after) } as Prisma.InputJsonValue },
+      });
+      await recordAudit(tx, companyId, userId, {
+        accion,
+        entidad: 'Empresa',
+        entidadId: companyId,
+        antes: publicBrand(before),
+        despues: publicBrand(after),
+      });
+      return { before, after };
+    });
+  }
+
+  async updateBrand(companyId: string, userId: string, data: BrandChange) {
+    if (data.paleta !== undefined && !PALETTES.some((p) => p.id === data.paleta)) {
+      throw new BadRequestException('Elegí una de las paletas de Wapsell.');
+    }
+    let generated: Brand['logo'] | undefined;
+    if (data.logoGenerado === null) generated = null;
+    else if (data.logoGenerado) {
+      const texto = logoText(data.logoGenerado.texto);
+      if (!texto) throw new BadRequestException('Escribí hasta 3 letras o números para tu logo.');
+      generated = { tipo: 'GENERADO', texto, forma: data.logoGenerado.forma };
+    }
+    const { before, after } = await this.saveBrand(
+      companyId,
+      userId,
+      'NEGOCIO_MARCA',
+      (current) => ({
+        paleta: data.paleta !== undefined ? paletteOf(data.paleta) : current.paleta,
+        logo: generated !== undefined ? generated : current.logo,
+        documentos: {
+          logoEnComprobantes: data.logoEnComprobantes ?? current.documentos.logoEnComprobantes,
+          contactoEnComprobantes:
+            data.contactoEnComprobantes ?? current.documentos.contactoEnComprobantes,
+          pie: (data.pie ?? current.documentos.pie).trim().slice(0, FOOTER_MAX),
+        },
+      }),
+    );
+    // A generated logo (or none) replaces an uploaded file: the file goes too.
+    if (generated !== undefined) await this.deleteLogoFile(before, after);
+    return this.brand(companyId);
+  }
+
+  /** The Owner's own logo: JPG, PNG or WebP (read from its bytes), up to 2 MB. */
+  async setLogo(
+    companyId: string,
+    userId: string,
+    file: { buffer: Buffer; size: number } | undefined,
+  ) {
+    if (!file?.buffer?.length) throw new BadRequestException('Elegí la imagen de tu logo.');
+    if (file.size > LOGO_MAX_BYTES)
+      throw new BadRequestException('El logo puede pesar hasta 2 MB.');
+    const kind = sniffPhoto(file.buffer);
+    if (!kind) throw new BadRequestException('El logo tiene que ser JPG, PNG o WebP.');
+    const dir = requirePhotoDir();
+    const version = randomUUID();
+    const storageKey = `marca/${companyId}/${version}.${kind.ext}`;
+    const full = photoPath(dir, storageKey) as string;
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, file.buffer);
+    try {
+      const { before, after } = await this.saveBrand(
+        companyId,
+        userId,
+        'NEGOCIO_LOGO',
+        (current) => ({
+          ...current,
+          logo: { tipo: 'IMAGEN', storageKey, mimeType: kind.mimeType, version },
+        }),
+      );
+      await this.deleteLogoFile(before, after);
+    } catch (error) {
+      await fs.unlink(full).catch(() => undefined);
+      throw error;
+    }
+    return this.brand(companyId);
+  }
+
+  async removeLogo(companyId: string, userId: string) {
+    const { before, after } = await this.saveBrand(
+      companyId,
+      userId,
+      'NEGOCIO_LOGO',
+      (current) => ({
+        ...current,
+        logo: null,
+      }),
+    );
+    await this.deleteLogoFile(before, after);
+    return this.brand(companyId);
+  }
+
+  /** The uploaded logo file of a Business, or 404. */
+  async logoFile(companyId: string) {
+    const business = await this.brandRow(companyId);
+    const logo = brandOf(business.configuracion).logo;
+    const dir = requirePhotoDir();
+    const full = logo?.tipo === 'IMAGEN' ? photoPath(dir, logo.storageKey) : null;
+    if (!logo || logo.tipo !== 'IMAGEN' || !full)
+      throw new NotFoundException('Este negocio no tiene logo');
+    return { path: full, mimeType: logo.mimeType };
+  }
+
+  /** Best effort: the old file is gone once nothing points to it. */
+  private async deleteLogoFile(before: Brand, after: Brand) {
+    if (before.logo?.tipo !== 'IMAGEN') return;
+    if (after.logo?.tipo === 'IMAGEN' && after.logo.storageKey === before.logo.storageKey) return;
+    const dir = requirePhotoDir();
+    const full = photoPath(dir, before.logo.storageKey);
+    if (full) await fs.unlink(full).catch(() => undefined);
+  }
+}

@@ -1,0 +1,224 @@
+/** Shapes and helpers of Wapsell platform administration (OR-B4-038). */
+import { ApiError, apiRequest } from '~/services/api.server';
+
+export type PlatformOverview = {
+  generatedAt: string;
+  metrics: {
+    businesses: number;
+    newBusinesses: number;
+    users: number;
+    customers: number;
+    orders: number;
+  };
+  recentBusinesses: Array<{ id: string; nombre: string; slug: string; createdAt: string }>;
+};
+
+export type BusinessRow = {
+  id: string;
+  nombre: string;
+  slug: string;
+  createdAt: string;
+  cobraOnline: boolean;
+  owner: { nombre: string; email: string } | null;
+  equipo: number;
+  productos: number;
+  clientes: number;
+  pedidos: number;
+  vendido30: number;
+  ultimaActividad: string | null;
+};
+
+export type BusinessList = { total: number; page: number; pageSize: number; items: BusinessRow[] };
+
+export type BusinessDetail = BusinessRow & {
+  telefono: string;
+  direccion: string;
+  equipoPorRol: Record<string, number>;
+  devoluciones: number;
+  conversaciones: number;
+  ultimos30: {
+    mostrador: { operaciones: number; total: number };
+    tienda: { operaciones: number; total: number };
+  };
+};
+
+/** Platform data, or a clear refusal for anyone who is not a platform administrator. */
+export async function platformRequest<T>(token: string, path: string): Promise<T> {
+  try {
+    return await apiRequest<T>(token, `/platform-admin${path}`);
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      throw new Response('Esta sección es solo para el equipo administrador de Wapsell.', {
+        status: 403,
+      });
+    }
+    if (error instanceof ApiError && error.status === 404)
+      throw new Response('Negocio no encontrado', { status: 404 });
+    throw error;
+  }
+}
+
+/** «hace 3 días», «hoy», «sin actividad». */
+export function activityLabel(value: string | null, now = new Date()) {
+  if (!value) return 'Sin actividad';
+  const days = Math.floor((now.getTime() - new Date(value).getTime()) / 86_400_000);
+  if (days <= 0) return 'Hoy';
+  if (days === 1) return 'Ayer';
+  if (days < 30) return `Hace ${days} días`;
+  const months = Math.floor(days / 30);
+  return months === 1 ? 'Hace 1 mes' : `Hace ${months} meses`;
+}
+
+export const ROLE_NAMES: Record<string, string> = {
+  OWNER: 'Owner',
+  ADMIN: 'Administrador',
+  VENDEDOR: 'Vendedor',
+  GESTOR_DE_STOCK: 'Gestor de stock',
+  REPARTIDOR: 'Repartidor',
+};
+
+export const numberText = (n: number) => new Intl.NumberFormat('es-AR').format(n);
+
+/** A store address from a name: «Otra Ronda Más» → «otra-ronda-mas». */
+export function slugFrom(name: string) {
+  return (
+    name
+      .normalize('NFD')
+      // Accents (combining marks U+0300–U+036F) go: «Más» → «Mas».
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase()
+      // Runs of other characters were already collapsed to one dash, so at most one per end.
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-/, '')
+      .replace(/-$/, '')
+      .slice(0, 40)
+      .replace(/-$/, '')
+  );
+}
+
+/** OR-B4-039 — the new Business form, checked like the API does. */
+export function newBusinessFrom(
+  form: FormData,
+):
+  | { ok: true; data: { nombre: string; slug: string; ownerNombre: string; ownerEmail: string } }
+  | { ok: false; message: string } {
+  const nombre = String(form.get('nombre') ?? '').trim();
+  const slug = String(form.get('slug') ?? '')
+    .trim()
+    .toLowerCase();
+  const ownerNombre = String(form.get('ownerNombre') ?? '').trim();
+  const ownerEmail = String(form.get('ownerEmail') ?? '')
+    .trim()
+    .toLowerCase();
+  if (nombre.length < 2) return { ok: false, message: 'Escribí el nombre del negocio.' };
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 3 || slug.length > 40) {
+    return {
+      ok: false,
+      message: 'La dirección de la tienda va en minúsculas, números y guiones (3 a 40).',
+    };
+  }
+  if (ownerNombre.length < 2) return { ok: false, message: 'Escribí el nombre del Owner.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail))
+    return { ok: false, message: 'Revisá el email del Owner.' };
+  return { ok: true, data: { nombre, slug, ownerNombre, ownerEmail } };
+}
+
+/* ---- OR-B4-040: platform insights ---- */
+
+export type Severity = 'alta' | 'media' | 'baja';
+
+export type HealthReport = {
+  negocios: number;
+  conAlertas: number;
+  resumen: Record<Severity, number>;
+  items: Array<{
+    id: string;
+    nombre: string;
+    slug: string;
+    alertas: Array<{ tipo: string; severidad: Severity; detalle: string; accion: string }>;
+  }>;
+};
+
+export type ActivityMonth = {
+  mes: string;
+  negociosNuevos: number;
+  negociosActivos: number;
+  vendido: number;
+  ventas: number;
+  pedidos: number;
+  mensajes: number;
+};
+
+export type AdoptionReport = {
+  negocios: number;
+  funciones: Array<{
+    clave: string;
+    nombre: string;
+    periodo: string;
+    negocios: number;
+    porcentaje: number;
+  }>;
+};
+
+export type PlatformAudit = {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: Array<{
+    id: string;
+    fecha: string;
+    accion: string;
+    negocio: { id: string; nombre: string };
+    quien: { nombre: string; email: string } | null;
+  }>;
+};
+
+export const SEVERITY_NAMES: Record<Severity, string> = {
+  alta: 'Urgente',
+  media: 'Atender',
+  baja: 'Sugerencia',
+};
+
+/** Which alerts to show: all, or only one severity. */
+export function filterHealth(items: HealthReport['items'], severity: Severity | null) {
+  if (!severity) return items;
+  return items
+    .map((b) => ({ ...b, alertas: b.alertas.filter((a) => a.severidad === severity) }))
+    .filter((b) => b.alertas.length > 0);
+}
+
+export const parseSeverity = (value: string | null): Severity | null =>
+  value === 'alta' || value === 'media' || value === 'baja' ? value : null;
+
+/** «2026-11» → «nov 2026». */
+export function monthLabel(key: string) {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, 15))
+    .toLocaleDateString('es-AR', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+    .replace('.', '');
+}
+
+/** Where a bar's tooltip sits so it never leaves the chart: edges align, the rest centre. */
+export function tooltipSide(index: number, count: number) {
+  if (index >= count - 2) return 'right-0';
+  if (index <= 1) return 'left-0';
+  return 'left-1/2 -translate-x-1/2';
+}
+
+/** Bar heights in % of the highest value; a non-zero value never disappears. */
+export function monthBarHeights(values: number[]) {
+  const max = Math.max(0, ...values);
+  return values.map((v) => (max <= 0 || v <= 0 ? 0 : Math.max(3, Math.round((v / max) * 100))));
+}
+
+/** «+25 % vs. el mes anterior», or null when there is nothing to compare with. */
+export function monthChange(current: number, previous: number) {
+  if (previous <= 0) return null;
+  const pct = Math.round(((current - previous) / previous) * 100);
+  return `${pct > 0 ? '+' : ''}${pct} % vs. el mes anterior`;
+}
+
+export const AUDIT_ACTIONS: Record<string, string> = {
+  PLATFORM_VIEW: 'Abrió el negocio',
+  PLATFORM_CREATE: 'Creó el negocio',
+};

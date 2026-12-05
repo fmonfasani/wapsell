@@ -1,271 +1,334 @@
-# Wapsell — AI-Powered Real Estate Sales Agent
 
-A complete B2B SaaS platform with a free demo, user authentication, and an AI-powered chat agent for real estate inquiries.
+# Otra Ronda Más — Business de la plataforma Wapsell
 
-## ✨ Features
+Monorepo del ERP/POS comercial de **Otra Ronda Más**, en operación para un negocio real, y base de código sobre la cual se está especificando la plataforma **Wapsell**.
 
-- **User Authentication** — Email/password registration and login with HTTPOnly cookies
-- **Protected Demo** — Free demo requires authentication
-- **AI Chat Agent** — Conversational interface for property inquiries (RAG-ready)
-- **Responsive Design** — Mobile-friendly interface built with Next.js
-- **Bilingual** — Full support for Spanish and English (next-intl)
-- **Auto-Deploy** — GitHub Actions + Docker on every push to main
-- **Comprehensive Tests** — 12 backend unit tests + test suite
+> **Leé esto antes de asumir qué hace el sistema.** Este README describe el estado **real** del código, no la visión de producto. La distinción es deliberada y está gobernada por [`docs/WAPSELL-DOCUMENTATION/`](docs/WAPSELL-DOCUMENTATION/): *una especificación no es prueba de que la funcionalidad esté implementada.*
 
-## 🏗️ Tech Stack
+## Wapsell y Otra Ronda Más
 
-### Frontend
-- **Next.js 14** — React framework with SSR
-- **TypeScript** — Type-safe development
-- **Tailwind CSS** — Utility-first styling
-- **next-intl** — Internationalization (ES/EN)
+Son dos cosas distintas y conviene no confundirlas:
 
-### Backend
-- **FastAPI** — High-performance Python API
-- **SQLite** — Lightweight database (Postgres-ready)
-- **Pydantic** — Data validation with EmailStr
-- **HTTPOnly Cookies** — Secure session management
+| | Qué es | Dónde vive |
+|---|---|---|
+| **Wapsell** | La plataforma: comercio conversacional multi-negocio. Dirección de producto aprobada (DEC-001). | **Documentación únicamente.** No implementada. |
+| **Otra Ronda Más** | Un negocio real: ERP/POS + tienda online. Primer Business/Brand de Wapsell. | **Este código.** En operación. |
 
-### DevOps
-- **Docker** — Containerization
-- **GitHub Actions** — CI/CD pipeline (auto-deploy)
-- **Hetzner VPS** — Production (89.167.96.239:/opt/wapsell)
+El código de hoy es un ERP/POS **de un solo negocio**. La plataforma multi-negocio es un objetivo especificado, no una funcionalidad existente. La migración de código **no fue iniciada**.
 
-## 🚀 Quick Start
+## Estado de la transformación Wapsell
 
-### Prerequisites
-- Node.js 18+
-- Python 3.11+
-- Docker & Docker Compose (optional)
+El repositorio mantiene una separación explícita entre el sistema operativo actual y la plataforma objetivo.
 
-### Frontend (Local)
+- **AS-IS:** Otra Ronda Más funciona como ERP/POS de un solo Business, con aislamiento por `empresaId`.
+- **TO-BE:** Wapsell define `User` global, `Business`, `Membership` N:N, autorización contextual, Brand por Business y Messaging como interfaz comercial central.
+- **Transformación:** todavía no se debe interpretar la existencia de la SPEC como implementación. La migración física de identidad, tenancy, autorización y dominios se realiza incrementalmente y debe conservar la operación existente.
+- **IA:** forma parte de la dirección de producto de Wapsell, pero los asistentes permanecen inactivos durante el MVP inicial. El MVP inicial no depende de WhatsApp como canal. El alcance funcional concreto de la IA queda para una especificación posterior.
+
+La fuente documental canónica y el estado de cada decisión están en `docs/WAPSELL-DOCUMENTATION/`. Este README resume el estado del repositorio y no sustituye las SPEC ni los registros de decisiones.
+
+## Estado actual
+
+Stack: **NestJS 10 + Prisma 5.22 + PostgreSQL**, dos frontends **React + Vite**, Docker Compose. Auth JWT + Google OAuth.
+
+### Implementado (verificado por código)
+
+- **Catálogo** — jerarquía Familia/Subfamilia/Tipo/Subtipo, SKU compuesto, 4.342 productos en seed.
+- **Inventario** — lotes con vencimiento, FIFO, ajustes, alertas de bajo stock.
+- **Ventas** — cotización previa, idempotencia, número correlativo, pagos mixtos, comprobante imprimible.
+- **Compras** — proveedores, órdenes, recepción parcial, pagos y devoluciones a proveedor.
+- **Caja** — apertura, movimientos, arqueo doble, cierre con autorización del dueño ante diferencias.
+- **Clientes** — CRUD y niveles de fidelidad con descuento automático (niveles calculados al vuelo, nunca persistidos).
+- **Identidad** — login por password y Google OAuth, alta solo por invitación, legajo con aprobación.
+- **Autorización** — permisos granulares (`Permiso` + `UsuarioPermiso`) vía `PermissionsGuard` y `@RequierePermiso`. El enum `RolUsuario` **no autoriza por sí solo**: solo determina qué legajo pedir.
+
+### Parcialmente implementado
+
+- **Tienda online** — catálogo público, carrito y checkout **sin pago real**; login obligatorio para acceder.
+- **Pedidos** — bandeja y seguimiento; sin fulfillment.
+- **Multi-tenancy** — aislamiento de datos por `empresaId` (Prisma Client Extension). Es lo único multi-tenant que existe.
+
+### No existe en el código
+
+Aunque esté especificado o diseñado, nada de esto está implementado:
+
+- Mensajería, conversaciones y asistentes de IA.
+- `Membership` (usuario ↔ negocio N:N), onboarding de negocios, gestión de Business como entidad operable.
+- Branding configurable por negocio (hoy está hardcodeado).
+- Cuenta corriente operativa, entregas, reportes reales, anulación de ventas, Mercado Pago.
+- **Cobertura de tests amplia y CD** — hay tests, pero acotados al aislamiento multi-tenant (ver "Verificación"); no hay tests de los flujos de negocio ni despliegue automatizado.
+
+Algunos modelos existen en el schema sin servicios que los usen (`CuentaCorriente`, `Deuda`, `Entrega`): el modelo de datos va por delante de la funcionalidad.
+
+## Limitaciones y riesgos conocidos
+
+No son sorpresas: están registrados con evidencia en código.
+
+- **Red de seguridad parcial.** Los tests automatizados cubren solo el aislamiento por `empresaId` y un health check; el CI no ejecuta `build` ni `lint`, por lo que un error de compilación (`npm run build`) no lo detecta ningún workflow.
+- **Brechas de integridad de stock verificadas** — oversell concurrente, devolución a proveedor sin guarda, 0 `CHECK` y 0 `TRIGGER` en 17 migraciones, transacciones en `READ COMMITTED`, `Venta.numero` sin unicidad garantizada. Detalle: [`10-AUDIT/01-D010-D014-CODE-EVIDENCE-AUDIT.md`](docs/WAPSELL-DOCUMENTATION/10-AUDIT/01-D010-D014-CODE-EVIDENCE-AUDIT.md).
+- **Riesgo de autorización** — tokens de `Cliente` podrían alcanzar endpoints del panel sin type guard (CON-015).
+- **El nombre del negocio tiene un typo en el código**: `"Otra Roonda Más"` es la clave `@unique` del `upsert` de `Empresa` en el seed. Los frontends dicen "Otra Ronda Más". Reconciliar sin cuidado rompe el upsert (CON-008).
+- **Conflictos documentales** — consultar el registro de conflictos antes de tomar decisiones de arquitectura o modificar contratos.
+
+## Estructura
+
+```
+.
+├── apps/
+│   ├── api/            # NestJS + Prisma (18 módulos de dominio)
+│   ├── pos-admin/      # React + Vite — panel interno
+│   └── tienda-online/  # React + Vite — tienda pública
+├── packages/
+│   ├── shared-types/   # Tipos TypeScript compartidos
+│   └── ui-kit/         # Esqueleto de componentes UI
+├── assets/brand/       # Marca de Otra Ronda Más (el Business)
+├── docs/               # Ver "Documentación"
+├── infra/nginx/        # Reverse proxy (producción)
+├── docker-compose.yml  # Desarrollo local
+└── docker-compose.prod.yml
+```
+
+`src/components/` y `src/features/` en la raíz están **vacíos y sin trackear** — residuo de un scaffold abandonado antes de consolidar todo en `apps/`. No son código activo.
+
+## Documentación
+
+La fuente documental canónica es **[`docs/WAPSELL-DOCUMENTATION/`](docs/WAPSELL-DOCUMENTATION/)**, organizada por fases:
+
+| Carpeta | Contenido |
+|---|---|
+| [`00-GOVERNANCE/`](docs/WAPSELL-DOCUMENTATION/00-GOVERNANCE/) | Reglas del proceso: fuente de verdad, política de evidencia, convenciones de ID |
+| [`01-SOURCE-INVENTORY/`](docs/WAPSELL-DOCUMENTATION/01-SOURCE-INVENTORY/) | 24 fuentes inventariadas (SRC-001…SRC-024) + originales en `SOURCES/` |
+| [`02-CANONICAL-SPEC/`](docs/WAPSELL-DOCUMENTATION/02-CANONICAL-SPEC/) | SPEC canónica de Wapsell — identidad, comercio, operaciones, mensajería, branding |
+| [`03-CONFLICTS/`](docs/WAPSELL-DOCUMENTATION/03-CONFLICTS/) | 27 conflictos (CON-001…CON-027) y su mapeo a decisiones |
+| [`04-DECISIONS/`](docs/WAPSELL-DOCUMENTATION/04-DECISIONS/) | Registro de decisiones (DEC-001, D-001…D-018) |
+| [`05-ASIS/`](docs/WAPSELL-DOCUMENTATION/05-ASIS/) | **Estado real del sistema**, 13 documentos con evidencia clasificada |
+| [`06-TRANSFORMATION/`](docs/WAPSELL-DOCUMENTATION/06-TRANSFORMATION/) | Qué debe cambiar para pasar de Otra Ronda Más a Wapsell |
+| [`07-TOBE/`](docs/WAPSELL-DOCUMENTATION/07-TOBE/) | Estado objetivo |
+| [`08-TRACEABILITY/`](docs/WAPSELL-DOCUMENTATION/08-TRACEABILITY/) | Requirement → Spec → Código → Test → Evidencia |
+| [`10-AUDIT/`](docs/WAPSELL-DOCUMENTATION/10-AUDIT/) | Auditorías de evidencia en código |
+
+**Si vas a cambiar algo del sistema, leé primero [`05-ASIS/00-ASIS-OVERVIEW.md`](docs/WAPSELL-DOCUMENTATION/05-ASIS/00-ASIS-OVERVIEW.md) y el registro de conflictos.** El resto de `docs/` (`Design/`, `Research/`, `Funcional Analysis/`, `WapSell docs/`, `pos-admin-files/`) es material fuente e insumo histórico, ya inventariado — ver [`docs/README.md`](docs/README.md).
+
+## Levantar el proyecto en desarrollo
+
+Requiere Docker Desktop corriendo.
 
 ```bash
-cd wapsell
+git clone https://github.com/fmonfasani/OtraRondaMas.git
+cd OtraRondaMas
 npm install
-npm run dev
-# → http://localhost:3000/es
+
+# Base de datos (queda en localhost:5500)
+docker compose up -d db
+
+# Variables de entorno de la API
+cp apps/api/.env.example apps/api/.env
+# DATABASE_URL debe apuntar a:
+# postgresql://user:password@localhost:5500/otrarondamas?schema=public
+
+# Migraciones y datos de ejemplo
+npm run db:migrate --workspace=apps/api
+npm run db:seed --workspace=apps/api
 ```
 
-### Backend (Local)
+Luego, en terminales separadas:
 
 ```bash
-cd services/api
-pip install -r requirements.txt
-python -m uvicorn main:app --reload
-# → http://localhost:8000
+npm run start:dev --workspace=apps/api        # API      → localhost:3000
+npm run dev --workspace=apps/pos-admin        # Panel    → localhost:5173
+npm run dev --workspace=apps/tienda-online    # Tienda   → localhost:5174
 ```
 
-### Both Services (Docker)
+Swagger/OpenAPI en `http://localhost:3000/api/docs`.
+
+Credenciales del seed (**solo desarrollo local**): `owner@otrarondamas.com` y `seller@otrarondamas.com`, ambas con `password123`. Si estas credenciales siguen activas en producción es un punto marcado como `NOT DETERMINABLE` en el AS-IS — verificar antes de desplegar.
+
+## Verificación
 
 ```bash
-docker compose up
-# Frontend: http://localhost:3010
-# API: http://localhost:8000
+npm run lint    # ESLint en todos los workspaces
 ```
 
-## 📋 API Endpoints
+**Tests unitarios** (sin base de datos para la mayoría; el workflow los corre con Postgres):
 
-### Authentication
-```
-POST   /auth/register     — Register new user (validation included)
-POST   /auth/login        — Log in (returns HTTPOnly cookie)
-POST   /auth/logout       — Log out (clears cookie)
-GET    /auth/me           — Get current user
-```
-
-### Chat
-```
-POST   /chat/message      — Send message, get agent response
-```
-
-### Health
-```
-GET    /health            — API health check
-```
-
-## 🗂️ Project Structure
-
-```
-wapsell/
-├── app/[locale]/
-│   ├── auth/
-│   │   ├── register/page.tsx      Form with validations
-│   │   ├── login/page.tsx         Login form
-│   │   └── layout.tsx
-│   ├── demo/
-│   │   ├── page.tsx               Protected route
-│   │   ├── chat/page.tsx          Agent chat interface
-│   │   └── layout.tsx
-│   └── layout.tsx                 Global layout with Navbar
-├── components/
-│   └── Navbar.tsx                 User menu + logout
-├── lib/
-│   ├── useAuth.ts                 Auth hooks (useAuth, useRequireAuth)
-│   ├── constants.ts
-│   └── useAuth.test.ts            Test template
-├── services/api/
-│   ├── main.py                    FastAPI app (all endpoints)
-│   ├── test_main.py               12 unit tests
-│   ├── requirements.txt
-│   └── Dockerfile
-├── .github/workflows/
-│   └── deploy.yml                 GitHub Actions (auto-deploy)
-├── scripts/
-│   └── deploy.sh                  Manual SSH deployment
-├── docker-compose.yml
-├── Dockerfile
-├── TESTING.md                     Test guide
-└── README.md                       This file
-```
-
-## 🔐 Authentication Flow
-
-```
-1. User registers → /auth/register
-   - Email validation (EmailStr)
-   - Password strength (8+ chars, uppercase, digit)
-   - Create user in SQLite
-   - Set HTTPOnly cookie
-   - Redirect to /demo
-
-2. User logs in → /auth/login
-   - Verify email + password
-   - Create session (7-day expiry)
-   - Set HTTPOnly cookie
-
-3. Protected routes → /demo, /demo/chat
-   - Check session cookie via /auth/me
-   - If invalid → redirect to /auth/login
-   - If valid → allow access
-
-4. User logs out → /auth/logout
-   - Clear session cookie
-   - Redirect to /auth/login
-```
-
-## 🧪 Testing
-
-### Run Backend Tests
 ```bash
-cd services/api
-pytest test_main.py -v
+npm test --workspace=@otrarondamas/api -- --runInBand
 ```
 
-**Coverage:** 12 tests including:
-- Registration (success, validation, duplicates)
-- Login (success, invalid credentials)
-- Session management
-- Chat endpoint
+**Tests de integración** (`apps/api/test/integration/`): escriben y borran datos reales. Los specs usan `PrismaService` con el `DATABASE_URL` que haya en el entorno, **no** corras esto contra una base con datos que quieras conservar. Usá una base descartable en el mismo contenedor:
 
-See [TESTING.md](TESTING.md) for full guide.
-
-## 🌐 Deployment
-
-### Manual Deploy (Local → VPS)
 ```bash
-./scripts/deploy.sh main root 89.167.96.239
+docker compose up -d db
+docker compose exec db psql -U user -d postgres -c "CREATE DATABASE otrarondamas_test"
+export DATABASE_URL="postgresql://user:password@localhost:5500/otrarondamas_test?schema=public"
+
+npm run prisma:generate --workspace=@otrarondamas/api
+npx prisma db push --schema apps/api/prisma/schema.prisma --skip-generate
+npm run test:e2e --workspace=@otrarondamas/api -- --runInBand
 ```
 
-Script handles:
-- SSH to VPS
-- Git pull latest code
-- Docker compose rebuild
-- Health check
+`npm run lint` ejecuta ESLint con `--fix`: puede modificar archivos. Las afirmaciones de funcionamiento deben distinguirse entre verificación por código, ejecución manual y tests automatizados.
 
-### Automatic Deploy (GitHub → VPS)
+## Despliegue
 
-Every push to `main` triggers:
-1. GitHub Actions workflow
-2. SSH to VPS via secrets
-3. Pull code, rebuild, restart
-4. Health check verification
+Producción bajo `otrarondamas.wapsell.com` vía `docker-compose.prod.yml` e [`infra/nginx/`](infra/nginx/) — infraestructura compartida con Wapsell, sin dependencias de código ni de datos entre ambos. Migraciones y despliegues son **manuales** (el único workflow, `b4-verification.yml`, solo ejecuta tests).
 
-**Configure GitHub Secrets:**
-- `VPS_HOST`: `89.167.96.239`
-- `VPS_USER`: `root`
-- `VPS_SSH_KEY`: Your SSH private key
+## CI/CD Pipeline (GitHub Actions)
 
-### Production URLs
-- **Landing:** https://wapsell.com
-- **Demo:** https://wapsell.com/demo
-- **API:** https://api.wapsell.com
+Sistema de despliegue automatizado con GitHub Actions para staging y producción.
 
-## 🔧 Development
+### Workflows Disponibles
 
-### Adding a Feature
+| Workflow | Trigger | Destino | Descripción |
+|----------|---------|---------|-------------|
+| `test.yml` | Push a `feat/**`, `hotfix/**` o PR a `main` | N/A | Ejecuta tests con PostgreSQL + Redis |
+| `lint.yml` | Push a feature branches | N/A | Linting y validación de código |
+| `build.yml` | Push a `feat/**`, `hotfix/**` o PR a `main` | N/A | Compilación TypeScript + validación Prisma |
+| `deploy-staging.yml` | Push a `develop` (automático) | Staging VPS | Deploy automático a staging |
+| `deploy-production.yml` | Manual workflow_dispatch | Production VPS | Deploy manual a producción con rollback automático |
+| `backup.yml` | Diariamente 02:00 UTC | Hetzner VPS | Backup diario de base de datos |
+
+### Despliegue a Staging
+
+Automático en cada push a `develop`:
+
 ```bash
-git checkout -b feat/feature-name
-# Make changes
-npm run dev                    # Frontend
-python -m uvicorn main:app    # Backend
-pytest test_main.py           # Tests
-git commit -m "feat(scope): description"
-git push origin feat/feature-name
-# Create PR on GitHub
+# Solo hacer push a develop - el workflow se dispara automáticamente
+git push origin develop
+
+# O disparar manualmente:
+gh workflow run deploy-staging.yml -R fmonfasani/OtraRondaMas
 ```
 
-### Debugging
+Monitorear: `gh run watch -R fmonfasani/OtraRondaMas`
+
+### Despliegue a Producción
+
+Manual con aprobación:
+
 ```bash
-# Frontend
-npm run dev -- --debug
+# Via GitHub CLI:
+gh workflow run deploy-production.yml \
+  -f version=main \
+  -R fmonfasani/OtraRondaMas
 
-# Backend
-python -m uvicorn main:app --reload --log-level debug
-
-# Database
-sqlite3 services/api/wapsell.db ".tables"
+# Via GitHub Web UI:
+# 1. Actions tab → Deploy to Production → Run workflow
+# 2. Ingresa version (tag o commit SHA)
+# 3. Confirma deployment
 ```
 
-## ✅ Security
+**Características**:
+- ✅ Pre-deployment: tests + build verification
+- ✅ Backup automático antes del deploy
+- ✅ Health checks con retry automático
+- ✅ Rollback automático si falla (migración, health check)
+- ✅ Notificaciones Slack en tiempo real
 
-- ✅ Email validation
-- ✅ Password strength requirements (8+ chars, uppercase, digit)
-- ✅ HTTPOnly cookies (XSS protection)
-- ✅ Session expiration (7 days)
-- ✅ CORS same-origin
-- ⚠️ TODO: bcrypt instead of SHA256
-- ⚠️ TODO: HTTPS enforcement
-- ⚠️ TODO: Rate limiting
-- ⚠️ TODO: CSRF protection
+### Configuración Requerida
 
-## 🚧 Future Enhancements
-
-- [ ] OAuth (Google, GitHub)
-- [ ] Real LLM integration (OpenAI/Claude)
-- [ ] Stripe/MercadoPago payments
-- [ ] Data ingestion (CSV, PDF, XLSX)
-- [ ] Admin dashboard
-- [ ] WhatsApp integration
-- [ ] PostgreSQL migration
-- [ ] WebSocket for real-time chat
-- [ ] Email verification
-
-## 📖 Documentation
-
-- [TESTING.md](TESTING.md) — Testing guide & setup
-- [Architecture docs](docs/) — Coming soon
-- [API docs](http://localhost:8000/docs) — Swagger UI (local)
-
-## 📝 Commit Convention
+Secretos en GitHub (Settings > Secrets and variables):
 
 ```
-feat(scope): description         New feature
-fix(scope): description          Bug fix
-docs(scope): description         Documentation
-test(scope): description         Tests
-refactor(scope): description     Refactoring
-perf(scope): description         Performance
-chore(scope): description        Maintenance
+SSH_USER              # Usuario SSH para VPS (ej: root)
+SSH_PRIVATE_KEY       # Clave privada SSH (ed25519)
+SSH_PORT              # Puerto SSH (ej: 22)
+STAGING_HOST          # IP/hostname del VPS de staging
+PROD_HOST             # IP/hostname del VPS de producción
+DOCKER_USERNAME       # Usuario Docker Hub
+DOCKER_PASSWORD       # Token de acceso Docker Hub
+SLACK_WEBHOOK_*       # Webhooks para notificaciones
 ```
 
-## 📞 Support
+Ver [`docs/GITHUB-SECRETS-SETUP.md`](docs/GITHUB-SECRETS-SETUP.md) para instrucciones detalladas.
 
-- GitHub Issues: https://github.com/fmonfasani/wapsell/issues
-- Email: support@wapsell.com
+### Documentación de Deployment
 
----
+- **[Checklist pre-deployment](docs/DEPLOYMENT-CHECKLIST.md)** — Verificaciones antes de cada deploy
+- **[Runbook operativo](docs/DEPLOYMENT-RUNBOOK.md)** — Procedimientos step-by-step y recuperación ante fallos
+- **[Configuración de secretos](docs/GITHUB-SECRETS-SETUP.md)** — Setup de credenciales en GitHub
+- **[Monitoreo post-deployment](scripts/monitoring.sh)** — Script de health checks
 
-**7-Day Build** — Auth + Chat + Tests + Deploy ✨
+### Rollback
 
-Last updated: 2026-06-13
+Automático si:
+- Migración falla
+- Health check falla (5 intentos)
+- API no responde
+
+Manual si es necesario:
+```bash
+ssh root@${PROD_HOST}
+cd /opt/wapsell
+git checkout main
+docker-compose down && docker-compose up -d
+```
+
+## Fecha objetivo de producción
+
+30/11/2026
+
+
+## Cómo levantar el proyecto en desarrollo
+
+Sigue estos pasos para levantar el proyecto completo en tu entorno de desarrollo local:
+
+1.  **Clonar el repositorio:**
+    ```bash
+    git clone https://github.com/fmonfasani/OtraRondaMas.git
+    cd OtraRondaMas
+    ```
+
+2.  **Instalar dependencias del monorepo:**
+    ```bash
+    npm install
+    ```
+
+3.  **Levantar la base de datos PostgreSQL con Docker Compose:**
+    Asegúrate de tener Docker Desktop instalado y corriendo.
+    ```bash
+    docker compose up -d db
+    ```
+    La base de datos estará disponible en `localhost:5500`.
+
+4.  **Configurar variables de entorno para la API:**
+    Copia el archivo `.env.example` a `.env` dentro de `apps/api` y, si es necesario, ajusta las credenciales de la base de datos para que coincidan con las de `docker-compose.yml` (por defecto: `POSTGRES_USER=user`, `POSTGRES_PASSWORD=password`, `POSTGRES_DB=otrarondamas`).
+    ```bash
+    cp apps/api/.env.example apps/api/.env
+    # Asegúrate que DATABASE_URL en apps/api/.env apunte a: postgresql://user:password@localhost:5500/otrarondamas?schema=public
+    ```
+
+5.  **Ejecutar migraciones de Prisma y seedear la base de datos:**
+    ```bash
+    npm run db:migrate --workspace=apps/api
+    npm run db:seed --workspace=apps/api
+    ```
+    Esto creará las tablas y poblará la base con datos de ejemplo (empresa, usuarios, categorías, caja, productos demo).
+
+6.  **Levantar la API (NestJS):**
+    ```bash
+    npm run start:dev --workspace=apps/api
+    ```
+    La API estará disponible en `http://localhost:3000`. La documentación de Swagger/OpenAPI estará en `http://localhost:3000/api/docs`.
+    *Usuario Dueño:* `owner@otrarondamas.com` / `password123`
+    *Usuario Vendedor:* `seller@otrarondamas.com` / `password123`
+
+7.  **Levantar el Frontend POS/Admin (React/Vite):**
+    ```bash
+    npm run dev --workspace=apps/pos-admin
+    ```
+    El POS/Admin estará disponible en `http://localhost:5173` (o el puerto que asigne Vite).
+
+8.  **Levantar el Frontend Tienda Online (React/Vite):**
+    ```bash
+    npm run dev --workspace=apps/tienda-online
+    ```
+    La Tienda Online estará disponible en `http://localhost:5174` (o el puerto que asigne Vite).
+
+9.  **Ejecutar el linter:**
+    ```bash
+    npm run lint
+    ```
+    Esto correrá ESLint en todos los proyectos configurados.
+
+Ahora deberías tener todas las aplicaciones corriendo y conectadas a la base de datos local. Puedes navegar a las interfaces de usuario para verificar el funcionamiento básico.

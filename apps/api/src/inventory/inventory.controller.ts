@@ -1,0 +1,181 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CompanyScopedPrismaService } from '../prisma/company-scoped-prisma.service';
+import { BusinessContextService } from '../business-context/business-context.service';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import { InventoryService } from './inventory.service';
+import { RegisterAdjustmentDto } from './dto/register-adjustment.dto';
+import { OpeningStockDto } from './dto/opening-stock.dto';
+import { StockCountDto } from './dto/stock-count.dto';
+import { StockEntriesService } from './stock-entries.service';
+import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
+
+/**
+ * Phase 1 of the inventory roadmap (RF-11 / INV-CONS-*): read-only
+ * queries. Phase 2 (INV-AJ-*): manual adjustments. Phase 3 (batch intake)
+ * redefined — receiving a purchase (apps/api/src/purchases) already covers
+ * that case, no separate endpoint was added here. Phase 4 (INV-AL-*):
+ * low stock and expiry alerts. OR-B4-046 D8: the opening stock and the physical count, stock that
+ * does not come from a purchase (stock-entries.service.ts).
+ */
+@ApiTags('inventario')
+@ApiBearerAuth()
+@Controller('inventario')
+@UseGuards(ApprovedDossierGuard) // RF-17: real business operation, see cash-register.controller.ts
+export class InventoryController {
+  constructor(
+    private readonly inventoryService: InventoryService,
+    private readonly prismaFactory: CompanyScopedPrismaService,
+    private readonly businessContext: BusinessContextService,
+    private readonly stockEntries: StockEntriesService,
+  ) {}
+
+  private async resolveCompanyIdFromContext(user: AuthenticatedUser): Promise<string> {
+    const context = await this.businessContext.resolveForAuthenticatedUser(user);
+    return this.businessContext.resolveCompanyId(context.businessId);
+  }
+
+  // INV-CONS-01 / INV-CONS-04: consolidated stock per product, with the same
+  // search/pagination contract as GET /catalogo/productos (see
+  // catalog.controller.ts) so as not to introduce a second filtering
+  // criterion in the same frontend.
+  @CanonicalPermission('INVENTORY_VIEW')
+  @Get('stock')
+  async stock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('search') search?: string,
+    @Query('soloConStockBajo') onlyLowStock?: string,
+  ) {
+    return this.inventoryService.consolidatedStock(
+      await this.resolveCompanyIdFromContext(user),
+      search,
+      onlyLowStock === 'true',
+    );
+  }
+
+  // INV-CONS-02: batch detail of a product — where the total shown by
+  // GET /inventario/stock comes from.
+  @CanonicalPermission('INVENTORY_VIEW')
+  @Get('productos/:id/lotes')
+  async batchesForProduct(@Param('id') productId: string, @CurrentUser() user: AuthenticatedUser) {
+    const db = this.prismaFactory.forCompany(await this.resolveCompanyIdFromContext(user));
+    const product = await db.producto.findUnique({ where: { id: productId } });
+    if (!product) {
+      throw new NotFoundException('Producto no encontrado');
+    }
+    return db.lote.findMany({
+      where: { productoId: productId },
+      // Lots with a date first, expiring first; lots without one in arrival order.
+      orderBy: [{ vencimiento: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+    });
+  }
+
+  // INV-CONS-03: MovimientoStock history of a product — they are already
+  // generated from SalesService.deductStock() on every sale, this endpoint
+  // only exposes them, it does not create any new one.
+  @CanonicalPermission('INVENTORY_VIEW')
+  @Get('productos/:id/movimientos')
+  async movementsForProduct(
+    @Param('id') productId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const db = this.prismaFactory.forCompany(await this.resolveCompanyIdFromContext(user));
+    const product = await db.producto.findUnique({ where: { id: productId } });
+    if (!product) {
+      throw new NotFoundException('Producto no encontrado');
+    }
+    return db.movimientoStock.findMany({
+      where: { productoId: productId },
+      orderBy: { createdAt: 'desc' },
+      take: 100, // evita traer un historial ilimitado en un solo request
+    });
+  }
+
+  // INV-AJ-01/02/03/04: manual adjustment on a specific batch. Protected
+  // with the inventario.ajustes permission, which already existed in the seed
+  // before this phase (see docs/scaffolding-notas.md section 16).
+  @RequirePermission('inventario.ajustes')
+  @CanonicalPermission('INVENTORY_ADJUST')
+  @Post('ajustes')
+  @HttpCode(HttpStatus.CREATED)
+  async registerAdjustment(
+    @Body() dto: RegisterAdjustmentDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.inventoryService.registerAdjustment(
+      await this.resolveCompanyIdFromContext(user),
+      dto,
+      user.id,
+    );
+  }
+
+  // OR-B4-046 D8: the opening stock. The sheet lists the active products that can still take one
+  // (no sale, purchase, adjustment or count yet), with their cost.
+  @RequirePermission('inventario.ajustes')
+  @CanonicalPermission('INVENTORY_ADJUST')
+  @Get('carga-inicial')
+  async openingSheet(@CurrentUser() user: AuthenticatedUser, @Query('search') search?: string) {
+    return this.stockEntries.openingSheet(await this.resolveCompanyIdFromContext(user), search);
+  }
+
+  @RequirePermission('inventario.ajustes')
+  @CanonicalPermission('INVENTORY_ADJUST')
+  @Post('carga-inicial')
+  @HttpCode(HttpStatus.CREATED)
+  async openingStock(@Body() dto: OpeningStockDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.stockEntries.openingStock(
+      await this.resolveCompanyIdFromContext(user),
+      dto,
+      user.id,
+    );
+  }
+
+  // OR-B4-046 D8: the physical count. The sheet shows the stock to count against (lot by lot for
+  // products that control expiry); the count sets the stock to what was counted.
+  @RequirePermission('inventario.ajustes')
+  @CanonicalPermission('INVENTORY_ADJUST')
+  @Get('conteo')
+  async countSheet(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('search') search?: string,
+    @Query('familiaId') familyId?: string,
+  ) {
+    return this.stockEntries.countSheet(
+      await this.resolveCompanyIdFromContext(user),
+      search,
+      familyId,
+    );
+  }
+
+  @RequirePermission('inventario.ajustes')
+  @CanonicalPermission('INVENTORY_ADJUST')
+  @Post('conteos')
+  @HttpCode(HttpStatus.CREATED)
+  async count(@Body() dto: StockCountDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.stockEntries.count(await this.resolveCompanyIdFromContext(user), dto, user.id);
+  }
+
+  // INV-AL-01/02/03: low-stock products and batches about to expire, in a
+  // single endpoint (both feed the same alerts badge in the frontend).
+  // Read-only, no additional permission — same criterion as
+  // GET /inventario/stock.
+  @CanonicalPermission('INVENTORY_VIEW')
+  @Get('alertas')
+  async alerts(@CurrentUser() user: AuthenticatedUser) {
+    return this.inventoryService.alerts(await this.resolveCompanyIdFromContext(user));
+  }
+}

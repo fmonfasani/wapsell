@@ -1,0 +1,58 @@
+name: Remix Quality — Migration
+
+on:
+  push:
+    branches:
+      - "migration/**"
+    paths:
+      - "apps/wapsell-remix/**"
+      - ".github/workflows/remix-migration-quality.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "apps/wapsell-remix/**"
+      - ".github/workflows/remix-migration-quality.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remix-migration-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  remix-quality:
+    name: Remix typecheck, lint, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/wapsell-remix
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint (read-only)
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build

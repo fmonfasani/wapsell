@@ -1,0 +1,199 @@
+
+# Production PostgreSQL backup — procedure
+#
+# What it does (on the production host, over SSH; never on pull-request events):
+#   1. `pg_dump --format=custom` of the `wapsell-postgres` container (docker-compose.wapsell.yml)
+#      into /opt/wapsell/backups/production/wapsell-prod-<UTC timestamp>.dump, written as
+#      `.part` first and renamed only after it is non-empty and `pg_restore --list` reads it.
+#   2. Stores `<dump>.toc` (the archive catalog) and `<dump>.sha256`, all mode 600.
+#   3. Weekly (Sunday 04:00 UTC) or on demand: restores the dump into a throwaway
+#      postgres:16 container with no network, 2 GB RAM and 1 CPU, checks that tables exist, and
+#      removes the container together with its data volume.
+#   4. Deletes only this workflow's own files (`wapsell-prod-*.dump*`) older than 30 days.
+#   Slack notices are best-effort (continue-on-error): they never block or fail the backup.
+#
+# Manual restore (operator, outside this workflow):
+#   sha256sum -c <dump>.sha256
+#   pg_restore --no-owner --no-privileges -d <target database> <dump>
+#   Restore into an isolated database first; never over the live one without an approved plan.
+#
+# Production PostgreSQL is postgres:16-alpine; the restore drill uses 16.10. A dump from a
+# newer 16.x minor still restores with a 16.x pg_restore; a major upgrade needs this pin moved.
+
+name: Production PostgreSQL Backup
+
+on:
+  schedule:
+    # Daily backup at 02:00 UTC (23:00 Argentina, previous calendar day)
+    - cron: '0 2 * * *'
+    # Weekly isolated restore drill, Sunday at 04:00 UTC (01:00 Argentina)
+    - cron: '0 4 * * 0'
+  workflow_dispatch:
+    inputs:
+      verify_restore:
+        description: Restore the dump into an isolated temporary PostgreSQL container
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-postgres-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_OPS }}
+      SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+
+    steps:
+      - name: Notify backup started
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
+        with:
+          payload: |
+            {
+              "text": "Production PostgreSQL backup started",
+              "blocks": [{
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Production PostgreSQL backup started*\n*Run:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
+                }
+              }]
+            }
+
+      # The SSH action is privileged: keep its credentials out of pull-request runs.
+      - name: Create and verify production backup
+        if: github.event_name != 'pull_request'
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          RESTORE_TEST: ${{ (github.event_name == 'schedule' && github.event.schedule == '0 4 * * 0') || (github.event_name == 'workflow_dispatch' && inputs.verify_restore) }}
+        with:
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          port: ${{ secrets.HETZNER_SSH_PORT }}
+          envs: RESTORE_TEST
+          script: |
+            set -Eeuo pipefail
+            umask 077
+
+            DB_CONTAINER="wapsell-postgres"
+            BACKUP_DIR="/opt/wapsell/backups/production"
+            TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+            BACKUP_FILE="${BACKUP_DIR}/wapsell-prod-${TIMESTAMP}.dump"
+            PART_FILE="${BACKUP_FILE}.part"
+            RESTORE_CONTAINER="wapsell-backup-restore-${TIMESTAMP}"
+
+            cleanup() {
+              rm -f "${PART_FILE}"
+
+              docker rm -f -v "${RESTORE_CONTAINER}" >/dev/null 2>&1 || true
+            }
+            trap cleanup EXIT
+
+            echo "Checking production PostgreSQL container..."
+            docker inspect "${DB_CONTAINER}" >/dev/null
+            docker exec "${DB_CONTAINER}" sh -ec \
+              'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+
+            install -d -m 700 "${BACKUP_DIR}"
+            echo "Creating custom-format database dump..."
+            docker exec "${DB_CONTAINER}" sh -ec \
+              'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner --no-privileges' \
+              > "${PART_FILE}"
+
+            test -s "${PART_FILE}"
+            docker exec -i "${DB_CONTAINER}" pg_restore --list < "${PART_FILE}" \
+              > "${BACKUP_FILE}.toc"
+            test -s "${BACKUP_FILE}.toc"
+
+            mv "${PART_FILE}" "${BACKUP_FILE}"
+            sha256sum "${BACKUP_FILE}" > "${BACKUP_FILE}.sha256"
+            chmod 600 "${BACKUP_FILE}" "${BACKUP_FILE}.sha256" "${BACKUP_FILE}.toc"
+
+            echo "Backup created and archive catalog validated:"
+            ls -lh "${BACKUP_FILE}"
+            sha256sum -c "${BACKUP_FILE}.sha256"
+
+            if [ "${RESTORE_TEST:-false}" = "true" ]; then
+              echo "Running isolated restore test (temporary container, no network)..."
+              # The restored copy lives only in this container's anonymous data volume:
+              # every removal uses -v, so no copy of production data stays on the disk.
+              docker run -d --name "${RESTORE_CONTAINER}" \
+                --network none --memory 2g --cpus 1 \
+                -e POSTGRES_PASSWORD=temporary-only \
+                -v "${BACKUP_FILE}:/tmp/production.dump:ro" \
+                postgres:16.10-alpine >/dev/null
+
+              READY=0
+              for attempt in $(seq 1 60); do
+                if docker exec "${RESTORE_CONTAINER}" pg_isready -U postgres -d postgres >/dev/null 2>&1; then
+                  READY=1
+                  break
+                fi
+                sleep 2
+              done
+              test "${READY}" = "1"
+
+              docker exec "${RESTORE_CONTAINER}" pg_restore \
+                --exit-on-error --no-owner --no-privileges \
+                -U postgres -d postgres /tmp/production.dump
+
+              TABLE_COUNT="$(docker exec "${RESTORE_CONTAINER}" psql -U postgres -d postgres -Atc \
+                "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')")"
+              test "${TABLE_COUNT}" -gt 0
+              echo "Isolated restore succeeded; restored tables: ${TABLE_COUNT}"
+              docker rm -f -v "${RESTORE_CONTAINER}" >/dev/null
+            else
+              echo "Full restore test not requested; archive/catalog checks passed."
+            fi
+
+            # Retain 30 days. Only files created by this workflow are eligible.
+            find "${BACKUP_DIR}" -maxdepth 1 -type f \
+              -name 'wapsell-prod-*.dump*' -mtime +30 -delete
+
+            echo "Backup and verification completed."
+            echo "Backup directory usage: $(du -sh "${BACKUP_DIR}" | cut -f1)"
+
+      - name: Notify backup success
+        if: success() && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
+        with:
+          payload: |
+            {
+              "text": "Production PostgreSQL backup completed",
+              "blocks": [{
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Production PostgreSQL backup completed*\n*Run:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View verification logs>"
+                }
+              }]
+            }
+
+      - name: Notify backup failure
+        if: failure() && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: slackapi/slack-github-action@fcfb566f8b0aab22203f066d80ca1d7e4b5d05b3 # v1.27.1
+        with:
+          payload: |
+            {
+              "text": "Production PostgreSQL backup failed",
+              "blocks": [{
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Production PostgreSQL backup failed*\n*Run:* <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Inspect logs>"
+                }
+              }]
+            }

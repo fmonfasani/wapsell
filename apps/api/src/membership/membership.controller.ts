@@ -1,0 +1,103 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/auth.types';
+import { MembershipRevocationService } from './membership-revocation.service';
+import { CanonicalPermission } from '../authorization/canonical-permission.decorator';
+import { TeamManagementService } from './team-management.service';
+import { roleCatalog } from '../authorization/role-catalog';
+import {
+  ChangeRoleDto,
+  HandOverDto,
+  RemoveMemberDto,
+  RoleDelegationDto,
+} from './dto/team-management.dto';
+
+@ApiTags('memberships')
+@ApiBearerAuth()
+@Controller('memberships')
+export class MembershipController {
+  constructor(
+    private readonly membershipRevocation: MembershipRevocationService,
+    private readonly teamManagement: TeamManagementService,
+  ) {}
+
+  /** OR-B4-060 stage B: what each role can do, by area and level (read-only). */
+  @CanonicalPermission('USERS_VIEW')
+  @Get('roles')
+  roles() {
+    return roleCatalog();
+  }
+
+  /** The Business's team (Equipo screen). */
+  @CanonicalPermission('USERS_VIEW')
+  @Get()
+  list(@CurrentUser() user: AuthenticatedUser) {
+    return this.membershipRevocation.listTeam(user);
+  }
+
+  @CanonicalPermission('USERS_MANAGE')
+  @Patch(':membershipId/suspend')
+  suspend(@Param('membershipId') membershipId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.membershipRevocation.suspendMembership(user, membershipId);
+  }
+
+  @CanonicalPermission('USERS_MANAGE')
+  @Patch(':membershipId/reactivate')
+  reactivate(@Param('membershipId') membershipId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.membershipRevocation.reactivateMembership(user, membershipId);
+  }
+
+  /** OR-B4-060: changes a person's role (never to or from Owner). */
+  @CanonicalPermission('USERS_MANAGE')
+  @Patch(':membershipId/rol')
+  changeRole(
+    @Param('membershipId') membershipId: string,
+    @Body() dto: ChangeRoleDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamManagement.changeRole(user, membershipId, dto.rol);
+  }
+
+  /** OR-B4-060: what the person still has in their hands (chats and deliveries). */
+  @CanonicalPermission('USERS_MANAGE')
+  @Get(':membershipId/pendientes')
+  pending(@Param('membershipId') membershipId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.teamManagement.pending(user, membershipId);
+  }
+
+  /** OR-B4-060: hands the person's chats and deliveries not yet on the way to someone else. */
+  @CanonicalPermission('USERS_MANAGE')
+  @Post(':membershipId/traspaso')
+  @HttpCode(HttpStatus.OK)
+  handOver(
+    @Param('membershipId') membershipId: string,
+    @Body() dto: HandOverDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamManagement.handOver(user, membershipId, dto.aMembershipId);
+  }
+
+  /** OR-B4-060: removes a person for good (logical), handing their pending work first. */
+  @CanonicalPermission('USERS_MANAGE')
+  @Post(':membershipId/baja')
+  @HttpCode(HttpStatus.OK)
+  remove(
+    @Param('membershipId') membershipId: string,
+    @Body() dto: RemoveMemberDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamManagement.remove(user, membershipId, dto.aMembershipId);
+  }
+
+  /** OR-B4-060 C2: the Owner lets an Administrador assign lesser roles (or takes it back). */
+  @CanonicalPermission('USERS_MANAGE')
+  @Patch(':membershipId/asigna-roles')
+  setRoleDelegation(
+    @Param('membershipId') membershipId: string,
+    @Body() dto: RoleDelegationDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.teamManagement.setRoleDelegation(user, membershipId, dto.asignaRoles);
+  }
+}
