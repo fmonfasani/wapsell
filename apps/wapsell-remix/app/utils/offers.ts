@@ -75,7 +75,8 @@ export function offerPayload(form: FormData, today = todayAR()): { ok: true; bod
   const nombre = String(form.get('nombre') ?? '').trim();
   if (nombre.length < 2) return { ok: false, message: 'Poné un nombre a la oferta (por ejemplo «Semana de la yerba»).' };
   const tipo = form.get('tipo') === 'PRECIO' ? 'PRECIO' : 'PORCENTAJE';
-  const value = parseArsNumber(String(form.get('valor') ?? '').replace(/%/g, ''));
+  const rawValue = form.get('valor');
+  const value = parseArsNumber(typeof rawValue === 'string' ? rawValue.replace(/%/g, '') : '');
   const desde = String(form.get('desde') ?? '');
   const hasta = String(form.get('hasta') ?? '');
   if (!DAY.test(desde) || !DAY.test(hasta)) return { ok: false, message: 'Elegí el primer y el último día de la oferta.' };
