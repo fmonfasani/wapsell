@@ -757,7 +757,9 @@ describe('S-V1-07 — BusinessContext en Sales y Payments (integración, BD real
           expect(sales.findAll({}, session)).rejects.toThrow(ForbiddenException),
           expect(sales.findOne(saleA.id, session)).rejects.toThrow(ForbiddenException),
           expect(sales.getReceipt(saleA.id, session)).rejects.toThrow(ForbiddenException),
-          expect(payments.create(saleA.id, { medio: 'transferencia', monto: 1 }, session)).rejects.toThrow(ForbiddenException),
+          expect(
+            payments.create(saleA.id, { medio: 'transferencia', monto: 1 }, session),
+          ).rejects.toThrow(ForbiddenException),
           expect(payments.findAll(saleA.id, session)).rejects.toThrow(ForbiddenException),
         ]);
       }),

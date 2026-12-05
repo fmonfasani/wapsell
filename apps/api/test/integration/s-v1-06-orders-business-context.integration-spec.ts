@@ -472,7 +472,9 @@ describe('S-V1-06 — BusinessContext en Orders (integración, BD real)', () => 
         await Promise.all([
           expect(orders.list(session)).rejects.toThrow(ForbiddenException),
           expect(orders.get(orderA.id, session)).rejects.toThrow(ForbiddenException),
-          expect(orders.updateStatus(orderA.id, { estado: 'CANCELADO' }, session)).rejects.toThrow(ForbiddenException),
+          expect(orders.updateStatus(orderA.id, { estado: 'CANCELADO' }, session)).rejects.toThrow(
+            ForbiddenException,
+          ),
         ]);
       }),
     );

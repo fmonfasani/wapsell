@@ -387,7 +387,13 @@ export class MessagingService {
         if (!conversation) throw new NotFoundException('Conversación no encontrada');
         const participant = await this.assertActiveParticipant(tx, conversationId, context);
 
-        await this.assertReplyTarget(tx, conversationId, context, participant.joinedAt, replyToMessageId);
+        await this.assertReplyTarget(
+          tx,
+          conversationId,
+          context,
+          participant.joinedAt,
+          replyToMessageId,
+        );
 
         // Idempotency (contract C-MSG-002 "no duplicados"): `clientMessageId` is
         // the client's retry key. A retry of the SAME send must resolve to the

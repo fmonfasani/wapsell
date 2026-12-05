@@ -1035,7 +1035,11 @@ describe('S-V1-07 — Ventas y Pagos (HTTP, stack real)', () => {
         request(BASE).get('/ventas').set('Authorization', auth).expect(403),
         request(BASE).get(`/ventas/${saleA.id}`).set('Authorization', auth).expect(403),
         request(BASE).get(`/ventas/${saleA.id}/comprobante`).set('Authorization', auth).expect(403),
-        request(BASE).post(`/ventas/${saleA.id}/pagos`).set('Authorization', auth).send({ medio: 'transferencia', monto: 1 }).expect(403),
+        request(BASE)
+          .post(`/ventas/${saleA.id}/pagos`)
+          .set('Authorization', auth)
+          .send({ medio: 'transferencia', monto: 1 })
+          .expect(403),
         request(BASE).get(`/ventas/${saleA.id}/pagos`).set('Authorization', auth).expect(403),
       ]);
     });
