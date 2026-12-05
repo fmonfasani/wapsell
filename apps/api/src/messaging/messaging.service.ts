@@ -351,6 +351,26 @@ export class MessagingService {
     );
   }
 
+  private async assertReplyTarget(
+    tx: Prisma.TransactionClient,
+    conversationId: string,
+    context: BusinessContext,
+    joinedAt: Date,
+    replyToMessageId?: string,
+  ): Promise<void> {
+    if (!replyToMessageId) return;
+    const parent = await tx.message.findFirst({
+      where: {
+        id: replyToMessageId,
+        conversationId,
+        businessId: context.businessId,
+        deletedAt: null,
+        ...(canReadAllConversations(context) ? {} : { createdAt: { gte: joinedAt } }),
+      },
+    });
+    if (!parent) throw new NotFoundException('Mensaje de respuesta no encontrado');
+  }
+
   async createTextMessage(
     auth: AuthenticatedUser,
     conversationId: string,
@@ -367,21 +387,7 @@ export class MessagingService {
         if (!conversation) throw new NotFoundException('Conversación no encontrada');
         const participant = await this.assertActiveParticipant(tx, conversationId, context);
 
-        if (replyToMessageId) {
-          // E4: only a message the writer can see (not deleted, not from before they joined).
-          const parent = await tx.message.findFirst({
-            where: {
-              id: replyToMessageId,
-              conversationId,
-              businessId: context.businessId,
-              deletedAt: null,
-              ...(canReadAllConversations(context)
-                ? {}
-                : { createdAt: { gte: participant.joinedAt } }),
-            },
-          });
-          if (!parent) throw new NotFoundException('Mensaje de respuesta no encontrado');
-        }
+        await this.assertReplyTarget(tx, conversationId, context, participant.joinedAt, replyToMessageId);
 
         // Idempotency (contract C-MSG-002 "no duplicados"): `clientMessageId` is
         // the client's retry key. A retry of the SAME send must resolve to the
