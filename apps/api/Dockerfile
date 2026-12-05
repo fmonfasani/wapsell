@@ -43,7 +43,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl curl &&
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY packages/shared-types/package.json packages/shared-types/package.json
-RUN npm install --omit=dev --legacy-peer-deps --prefer-offline
+COPY packages/design-system/package.json packages/design-system/package.json
+COPY packages/ui-kit/package.json packages/ui-kit/package.json
+RUN npm ci --omit=dev --ignore-scripts --legacy-peer-deps --prefer-offline
 
 COPY --from=builder /repo/apps/api/dist apps/api/dist
 COPY --from=builder /repo/apps/api/esm-loader.mjs apps/api/esm-loader.mjs
@@ -54,7 +56,11 @@ COPY --from=builder /repo/packages/shared-types packages/shared-types
 # nest build no copia assets no-TS a dist/ (no hay "assets" configurado en
 # nest-cli.json). seed.ts busca este JSON con __dirname, que en el
 # compilado apunta a dist/prisma/, no a prisma/ — copiarlo ahí también.
-RUN cp apps/api/prisma/seed-data-minorista.json apps/api/dist/prisma/seed-data-minorista.json
+RUN cp apps/api/prisma/seed-data-minorista.json apps/api/dist/prisma/seed-data-minorista.json \
+    && mkdir -p /data/legajos \
+    && chown -R node:node /repo /data/legajos
+
+USER node
 
 EXPOSE 3000
 # The loader must be a relative path: a bare "apps/..." is resolved as an npm
