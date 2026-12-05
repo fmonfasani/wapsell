@@ -12,7 +12,11 @@ export interface UnreadSummary {
 export const NO_UNREAD: UnreadSummary = { total: 0, conversations: 0, latest: null };
 
 /** The number on a badge: up to 99, then «99+». Empty when there is nothing. */
-export const badgeText = (count: number) => (count <= 0 ? '' : count > 99 ? '99+' : String(count));
+export function badgeText(count: number): string {
+  if (count <= 0) return '';
+  if (count > 99) return '99+';
+  return String(count);
+}
 
 const COUNT_PREFIX = /^\(\d+\+?\) /;
 
