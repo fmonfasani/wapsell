@@ -86,9 +86,7 @@ describe('F1: Inventory Security & Integrity', () => {
             testCompanyId,
             testProductId,
             1,
-            'Test Concurrent 1',
-            'ref-1',
-            null, // userId can be null
+            { reason: 'Test Concurrent 1', referenceId: 'ref-1', userId: null }
           );
         });
       } catch (e) {
@@ -106,9 +104,7 @@ describe('F1: Inventory Security & Integrity', () => {
             testCompanyId,
             testProductId,
             1,
-            'Test Concurrent 2',
-            'ref-2',
-            null,
+            { reason: 'Test Concurrent 2', referenceId: 'ref-2', userId: null }
           );
         });
       } catch (e) {
@@ -182,9 +178,7 @@ describe('F1: Inventory Security & Integrity', () => {
             testCompanyId,
             testProductId,
             25,
-            'Atomicity Test',
-            'ref-atom',
-            'user-atom',
+            { reason: 'Atomicity Test', referenceId: 'ref-atom', userId: 'user-atom' }
           );
           // Simulate failure here (e.g., payment authorization fails)
           throw new Error('Simulated downstream failure');
@@ -232,9 +226,7 @@ describe('F1: Inventory Security & Integrity', () => {
           testCompanyId,
           testProductId,
           10,
-          'Idem Test',
-          'ref-idem',
-          null, // userId can be null
+          { reason: 'Idem Test', referenceId: 'ref-idem', userId: null }
         );
       });
 
@@ -345,9 +337,7 @@ describe('F1: Inventory Security & Integrity', () => {
             testCompanyId, // WRONG company
             otherProduct.id, // Other company's product
             10,
-            'Cross Tenant Attack',
-            'ref-xtenant',
-            null,
+            { reason: 'Cross Tenant Attack', referenceId: 'ref-xtenant', userId: null }
           );
         });
         // Should not reach here

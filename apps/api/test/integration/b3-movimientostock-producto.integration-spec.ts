@@ -490,7 +490,11 @@ describe('B3 relation isolation — MovimientoStock.producto ownership candidate
     const reference = uniqueCode('11');
 
     await db.$transaction(async (tx) =>
-      inventory.deductStock(tx, companyA.id, productA.id, 2, 'Venta', reference, userA.id),
+      inventory.deductStock(tx, companyA.id, productA.id, 2, {
+        reason: 'Venta',
+        referenceId: reference,
+        userId: userA.id,
+      }),
     );
 
     const movements = await prisma.movimientoStock.findMany({ where: { referenciaId: reference } });
