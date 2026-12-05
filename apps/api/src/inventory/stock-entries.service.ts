@@ -244,10 +244,9 @@ export class StockEntriesService {
           const operated = await this.withOperations(tx, ids);
           const blocked = [...products.values()].filter((p) => operated.has(p.id));
           if (blocked.length > 0) {
+            const verb = operationVerb(blocked.length);
             throw new ConflictException(
-              `${namesOf(blocked.map((p) => `«${p.nombre}»`))} ya ${
-                operationVerb(blocked.length)
-              } ventas, compras o ajustes: corregí su stock con un conteo físico.`,
+              `${namesOf(blocked.map((p) => `«${p.nombre}»`))} ya ${verb} ventas, compras o ajustes: corregí su stock con un conteo físico.`,
             );
           }
 
