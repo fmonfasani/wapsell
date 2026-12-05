@@ -1,3 +1,4 @@
+import { randomUUID, createHash } from 'node:crypto';
 import { MembershipService } from '../../src/membership/membership.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { runBackfill } from '../../prisma/backfill-s-v1-01-user-membership';
@@ -8,6 +9,7 @@ describe('S-V1-01 — User + Membership foundation', () => {
   let prisma: PrismaService;
   let memberships: MembershipService;
   let suffix: number;
+  const fixturePasswordHash = createHash('sha256').update(randomUUID()).digest('hex');
 
   let companyA: { id: string };
   let companyB: { id: string };
@@ -44,7 +46,7 @@ describe('S-V1-01 — User + Membership foundation', () => {
           empresaId: companyId,
           nombre: `S-V1-01 ${tag} ${suffix}`,
           email: `s-v1-01-${tag}-${suffix}@example.test`,
-          passwordHash: 'hash-ficticio',
+          passwordHash: fixturePasswordHash,
           activo: active,
           rol: 'OWNER',
         },
