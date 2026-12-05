@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+const GIT_EXECUTABLE = process.env.GIT_EXECUTABLE || (process.platform === 'win32'
+  ? path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'cmd', 'git.exe')
+  : '/usr/bin/git');
 function runGit(args) {
-  const result = spawnSync('git', args, { encoding: 'utf8' });
+  const result = spawnSync(GIT_EXECUTABLE, args, { encoding: 'utf8' });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error((result.stderr || result.stdout || '').trim() || 'git command failed');
   return result.stdout.trim();
