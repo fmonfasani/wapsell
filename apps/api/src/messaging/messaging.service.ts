@@ -309,37 +309,41 @@ export class MessagingService {
           },
         });
 
-        for (const userId of requestedUsers) {
-          await tx.conversationParticipant.create({
-            data: {
-              conversationId: conversation.id,
-              businessId: context.businessId,
-              userId,
-            },
-          });
-        }
+        await Promise.all(
+          requestedUsers.map((userId) =>
+            tx.conversationParticipant.create({
+              data: {
+                conversationId: conversation.id,
+                businessId: context.businessId,
+                userId,
+              },
+            }),
+          ),
+        );
 
-        for (const customerId of requestedCustomers) {
-          await tx.conversationParticipant.create({
-            data: {
-              conversationId: conversation.id,
-              businessId: context.businessId,
-              customerId,
-            },
-          });
+        await Promise.all(
+          requestedCustomers.map(async (customerId) => {
+            await tx.conversationParticipant.create({
+              data: {
+                conversationId: conversation.id,
+                businessId: context.businessId,
+                customerId,
+              },
+            });
 
-          // P2: starting a conversation from a Customer establishes its commercial context.
-          await tx.conversationAssociation.create({
-            data: {
-              conversationId: conversation.id,
-              businessId: context.businessId,
-              entityType: MessagingAssociationType.CUSTOMER,
-              entityId: customerId,
-              changedBy: context.userId,
-              reason: 'Asociación automática al crear la conversación',
-            },
-          });
-        }
+            // P2: starting a conversation from a Customer establishes its commercial context.
+            await tx.conversationAssociation.create({
+              data: {
+                conversationId: conversation.id,
+                businessId: context.businessId,
+                entityType: MessagingAssociationType.CUSTOMER,
+                entityId: customerId,
+                changedBy: context.userId,
+                reason: 'Asociación automática al crear la conversación',
+              },
+            });
+          }),
+        );
 
         return this.getConversationForActor(tx, conversation.id, context);
       },

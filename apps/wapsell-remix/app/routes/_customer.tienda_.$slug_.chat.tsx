@@ -587,13 +587,13 @@ export default function CustomerChat() {
                   <span className="chat-menu__icon chat-menu__icon--product">
                     <PackageSearch size={16} aria-hidden="true" />
                   </span>
-                  Consultar por un producto
+                  {' '}Consultar por un producto
                 </button>
                 <button type="button" role="menuitem" disabled={upload.state !== 'idle'} onClick={() => pick('archivo')}>
                   <span className="chat-menu__icon chat-menu__icon--file">
                     <FileText size={16} aria-hidden="true" />
                   </span>
-                  Documento PDF
+                  {' '}Documento PDF
                 </button>
               </div>
             ) : null}

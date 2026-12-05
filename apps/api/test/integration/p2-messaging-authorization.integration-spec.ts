@@ -147,7 +147,7 @@ describe('P2 -- Messaging authorization (compiled stack + real PostgreSQL)', () 
     });
 
   const stopServer = async () => {
-    if (!server || server.exitCode !== null || server.signalCode !== null) return;
+    if (server?.exitCode !== null || server?.signalCode !== null) return;
     await new Promise<void>((resolve) => {
       const forceKill = setTimeout(() => server.kill('SIGKILL'), 5000);
       forceKill.unref();

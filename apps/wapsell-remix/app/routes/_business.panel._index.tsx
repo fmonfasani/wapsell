@@ -137,7 +137,7 @@ export default function DashboardHome() {
         ) : data.recentOrders.length === 0 ? (
           <div className="ws-empty">
             <b>Todavía no hay pedidos.</b>
-            Cuando entre uno desde la tienda o un canal, lo vas a ver acá.
+            <p>Cuando entre uno desde la tienda o un canal, lo vas a ver acá.</p>
           </div>
         ) : (
           <div className="ws-list">

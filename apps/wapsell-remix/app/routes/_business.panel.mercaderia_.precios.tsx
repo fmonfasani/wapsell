@@ -128,15 +128,16 @@ export default function BulkPricesPage() {
     <div className="ws-page ws-page--wide">
       {head}
 
-      {result && (
-        <p className={result.ok ? 'ws-success-note' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>
-          {result.message}
-        </p>
-      )}
+      {result &&
+        (result.ok ? (
+          <output className="ws-success-note">{result.message}</output>
+        ) : (
+          <p className="ws-alert" role="alert">{result.message}</p>
+        ))}
       {!result && searchParams.has('listo') && (
-        <p className="ws-success-note" role="status">
+        <output className="ws-success-note">
           {bulkMessage(Number(searchParams.get('listo')), value('regla'))}
-        </p>
+        </output>
       )}
 
       <section className="ws-card" aria-labelledby="bulk-rule">
@@ -250,6 +251,7 @@ export default function BulkPricesPage() {
                   <tbody>
                     {preview.productos.map((row) => {
                       const markup = row.precioNuevo !== null && row.costo > 0 ? Math.round(((row.precioNuevo - row.costo) / row.costo) * 100) : null;
+                      const markupClass = markup !== null && markup < 0 ? 'ws-bulkprice__loss' : undefined;
                       return (
                         <tr key={row.productoId} className={row.cambia ? undefined : 'is-muted'}>
                           <td className="ws-sheet__wide">
@@ -270,7 +272,7 @@ export default function BulkPricesPage() {
                             {row.precioNuevo === null ? <span className="ws-sheet__none">Sin costo</span> : <b>{formatMoney(row.precioNuevo)}</b>}
                           </td>
                           <td className="is-num" data-label="Ganancia">
-                            {markup === null ? '—' : <span className={markup < 0 ? 'ws-bulkprice__loss' : undefined}>{markup} %</span>}
+                            {markup === null ? '—' : <span className={markupClass}>{markup} %</span>}
                           </td>
                         </tr>
                       );
