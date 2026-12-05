@@ -25,6 +25,10 @@ const HANDED_OVER = ['ASIGNADO'] as const;
 /** Deliveries already on the street: the goods are with that person, they stay with them. */
 const ON_THE_WAY = ['EN_CAMINO'] as const;
 
+function deliveryLabel(count: number): string {
+  return count === 1 ? 'entrega' : 'entregas';
+}
+
 /**
  * Team management, stage A (OR-B4-060): change a person's role and hand their pending work
  * (customer chats, deliveries not yet on the way) to someone else. USERS_MANAGE (Owner and
@@ -331,7 +335,7 @@ export class TeamManagementService {
     const pending = await this.pending(auth, membershipId);
     if (pending.entregasEnCamino > 0) {
       throw new ConflictException(
-        `Tiene ${pending.entregasEnCamino} ${pending.entregasEnCamino === 1 ? 'entrega' : 'entregas'} en camino: esperá a que termine antes de darla de baja`,
+        `Tiene ${pending.entregasEnCamino} ${deliveryLabel(pending.entregasEnCamino)} en camino: esperá a que termine antes de darla de baja`,
       );
     }
     const hasWork = pending.chats > 0 || pending.entregas > 0;
