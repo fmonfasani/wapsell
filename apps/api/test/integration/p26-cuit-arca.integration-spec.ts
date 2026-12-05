@@ -138,7 +138,9 @@ describe('P26 — CUIT validado con ARCA', () => {
     // with openssl exactly as in production.
     certDir = mkdtempSync(join(tmpdir(), 'p26-arca-'));
     execFileSync(
-      'openssl',
+      process.platform === 'win32'
+        ? 'C:\\Program Files\\Git\\usr\\bin\\openssl.exe'
+        : '/usr/bin/openssl',
       [
         'req',
         '-x509',
