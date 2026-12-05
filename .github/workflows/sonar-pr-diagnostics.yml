@@ -1,0 +1,62 @@
+name: Sonar PR Issue Diagnostics
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/workflows/sonar-pr-diagnostics.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sonar-issues:
+    name: Read Sonar issues for this PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch issues from SonarCloud
+        env:
+          PROJECT_KEY: fmonfasani_wapsell
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error --get 'https://sonarcloud.io/api/issues/search' \
+            --data-urlencode "componentKeys=${PROJECT_KEY}" \
+            --data-urlencode "pullRequest=${PR_NUMBER}" \
+            --data-urlencode 'issueStatuses=OPEN,CONFIRMED' \
+            --data-urlencode 'sinceLeakPeriod=true' \
+            --data-urlencode 'additionalFields=rules' \
+            --data-urlencode 'ps=500' \
+            --data-urlencode 'p=1')"
+          total="$(jq -r '.paging.total // 0' <<<"$response")"
+          echo "Sonar issues in new code: $total"
+          jq -r '.issues[] | [
+            .key,
+            .type,
+            .severity,
+            .rule,
+            .component,
+            (.line // 0 | tostring),
+            .message
+          ] | @tsv' <<<"$response"
+          pages=$(( (total + 499) / 500 ))
+          for page in $(seq 2 "$pages"); do
+            curl --fail --silent --show-error --get 'https://sonarcloud.io/api/issues/search' \
+              --data-urlencode "componentKeys=${PROJECT_KEY}" \
+              --data-urlencode "pullRequest=${PR_NUMBER}" \
+              --data-urlencode 'issueStatuses=OPEN,CONFIRMED' \
+              --data-urlencode 'sinceLeakPeriod=true' \
+              --data-urlencode 'ps=500' \
+              --data-urlencode "p=$page" |
+              jq -r '.issues[] | [
+                .key,
+                .type,
+                .severity,
+                .rule,
+                .component,
+                (.line // 0 | tostring),
+                .message
+              ] | @tsv'
+          done
