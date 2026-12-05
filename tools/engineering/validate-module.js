@@ -27,30 +27,41 @@ function findWorkspace(name) {
   }
   throw new Error('Workspace "' + name + '" was not found under declared apps/* or packages/* workspaces.');
 }
+function runWorkspaceScripts(workspace, action) {
+  const scripts = workspace.pkg.scripts || {};
+  const results = [];
+  for (const script of ACTIONS[action]) {
+    if (!scripts[script]) {
+      results.push({ script, status: 'SKIPPED', reason: 'No matching script is declared in this workspace package.json.' });
+      continue;
+    }
+    const args = ['run', script, '--workspace', workspace.pkg.name];
+    const result = spawnSync('npm', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    results.push({ script, command: ['npm', ...args].join(' '), exitCode: result.status,
+      status: result.status === 0 ? 'PASS' : 'FAIL', stdout: (result.stdout || '').slice(-12000),
+      stderr: (result.stderr || '').slice(-12000), spawnError: result.error ? result.error.message : undefined });
+    if (result.status !== 0) break;
+  }
+  return results;
+}
 function main() {
   if (process.argv.includes('--help') || process.argv.includes('-h')) return help();
   const name = process.argv[2], action = process.argv[3] || 'all';
   if (!name || name.startsWith('-')) { help(); throw new Error('A workspace name is required.'); }
   if (!Object.hasOwn(ACTIONS, action)) throw new Error('Unsupported action "' + action + '". Choose test, build, lint, or all.');
-  const workspace = findWorkspace(name), scripts = workspace.pkg.scripts || {};
-  const report = { tool: 'validate-module', workspace: workspace.pkg.name || name,
-    path: path.relative(ROOT, workspace.dir).replace(/\\/g, '/'), action, results: [] };
-  for (const script of ACTIONS[action]) {
-    if (!scripts[script]) {
-      report.results.push({ script, status: 'SKIPPED', reason: 'No matching script is declared in this workspace package.json.' });
-      continue;
-    }
-    const args = ['run', script, '--workspace', workspace.pkg.name];
-    const result = spawnSync('npm', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    report.results.push({ script, command: ['npm', ...args].join(' '), exitCode: result.status,
-      status: result.status === 0 ? 'PASS' : 'FAIL', stdout: (result.stdout || '').slice(-12000),
-      stderr: (result.stderr || '').slice(-12000), spawnError: result.error ? result.error.message : undefined });
-    if (result.status !== 0) break;
-  }
-  report.status = report.results.some(x => x.status === 'FAIL') ? 'FAIL'
-    : report.results.some(x => x.status === 'PASS') ? 'PASS' : 'BLOCKED';
-  console.log(JSON.stringify(report, null, 2));
-  if (report.status !== 'PASS') process.exitCode = 1;
+  const workspace = findWorkspace(name);
+  const results = runWorkspaceScripts(workspace, action);
+  const status = results.some(x => x.status === 'FAIL') ? 'FAIL'
+    : results.some(x => x.status === 'PASS') ? 'PASS' : 'BLOCKED';
+  console.log(JSON.stringify({
+    tool: 'validate-module',
+    workspace: workspace.pkg.name || name,
+    path: path.relative(ROOT, workspace.dir).replace(/\\/g, '/'),
+    action,
+    results,
+    status,
+  }, null, 2));
+  if (status !== 'PASS') process.exitCode = 1;
 }
 try { main(); } catch (error) {
   console.error(JSON.stringify({ tool: 'validate-module', status: 'ERROR', message: error.message }, null, 2));

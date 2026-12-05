@@ -14,7 +14,7 @@ import { AnalyticsDashboard } from '@prisma/client';
 export class AnalyticsDashboardService {
   private readonly logger = new Logger(AnalyticsDashboardService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /**
    * Create a new analytics dashboard.

@@ -10,6 +10,43 @@ import { AnalyticsAggregation } from '@prisma/client';
  *
  * Scope: All operations automatically filter by empresaId via CompanyScopedPrisma.
  */
+type MonthlyAggregationGroup = {
+  eventType: string;
+  eventName: string;
+  count: number;
+  uniqueUsers: number;
+  totalValue: number;
+  valueCount: number;
+};
+
+function groupDailyAggregations(
+  dailyAggs: AnalyticsAggregation[],
+): Map<string, MonthlyAggregationGroup> {
+  const grouped = new Map<string, MonthlyAggregationGroup>();
+  for (const agg of dailyAggs) {
+    const key = `${agg.eventType}:${agg.eventName}`;
+    let group = grouped.get(key);
+    if (!group) {
+      group = {
+        eventType: agg.eventType,
+        eventName: agg.eventName,
+        count: 0,
+        uniqueUsers: 0,
+        totalValue: 0,
+        valueCount: 0,
+      };
+      grouped.set(key, group);
+    }
+    group.count += agg.count;
+    group.uniqueUsers += agg.uniqueUsers;
+    if (agg.avgValue) {
+      group.totalValue += Number(agg.avgValue) * agg.count;
+      group.valueCount += agg.count;
+    }
+  }
+  return grouped;
+}
+
 @Injectable()
 export class AnalyticsAggregatorService {
   private readonly logger = new Logger(AnalyticsAggregatorService.name);
@@ -267,43 +304,7 @@ export class AnalyticsAggregatorService {
         return [];
       }
 
-      // Group by eventType + eventName
-      const grouped = new Map<
-        string,
-        {
-          eventType: string;
-          eventName: string;
-          count: number;
-          uniqueUsers: number;
-          totalValue: number;
-          valueCount: number;
-        }
-      >();
-
-      for (const agg of dailyAggs) {
-        const key = `${agg.eventType}:${agg.eventName}`;
-        if (!grouped.has(key)) {
-          grouped.set(key, {
-            eventType: agg.eventType,
-            eventName: agg.eventName,
-            count: 0,
-            uniqueUsers: 0,
-            totalValue: 0,
-            valueCount: 0,
-          });
-        }
-
-        const group = grouped.get(key);
-        if (!group) {
-          throw new Error(`Aggregation group was not initialized: ${key}`);
-        }
-        group.count += agg.count;
-        group.uniqueUsers += agg.uniqueUsers;
-        if (agg.avgValue) {
-          group.totalValue += Number(agg.avgValue) * agg.count;
-          group.valueCount += agg.count;
-        }
-      }
+      const grouped = groupDailyAggregations(dailyAggs);
 
       // Create monthly aggregation records
       const aggregations: AnalyticsAggregation[] = [];
