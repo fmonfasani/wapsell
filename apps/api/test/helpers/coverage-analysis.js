@@ -168,10 +168,14 @@ function main() {
   }
 
   const workspaceRoot = fs.realpathSync(process.cwd());
-  const resolvedResultsFile = path.resolve(workspaceRoot, resultsFile);
+  if (resultsFile !== 'test-results.json') {
+    console.error('Error: Only the generated test-results.json file is accepted.');
+    process.exit(1);
+  }
+  const resolvedResultsFile = path.join(workspaceRoot, 'test-results.json');
 
   if (!fs.existsSync(resolvedResultsFile)) {
-    console.error(`Error: Results file not found: ${resultsFile}`);
+    console.error('Error: Results file not found: test-results.json');
     process.exit(1);
   }
 
@@ -180,11 +184,10 @@ function main() {
     const realResultsFile = fs.realpathSync(resolvedResultsFile);
     const relativeResultsPath = path.relative(workspaceRoot, realResultsFile);
     if (
-      relativeResultsPath.startsWith(`..${path.sep}`) ||
-      relativeResultsPath === '..' ||
+      relativeResultsPath !== 'test-results.json' ||
       path.isAbsolute(relativeResultsPath)
     ) {
-      console.error('Error: Results file must be inside the current workspace.');
+      console.error('Error: Results file must be the generated workspace test-results.json.');
       process.exit(1);
     }
     const fileContent = fs.readFileSync(realResultsFile, 'utf8');
