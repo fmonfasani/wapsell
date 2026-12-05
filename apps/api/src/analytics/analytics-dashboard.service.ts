@@ -43,7 +43,7 @@ export class AnalyticsDashboardService {
       this.logger.error('[AnalyticsDashboardService] Failed to create dashboard:', {
         empresaId,
         name,
-        error: err instanceof Error ? err.message : String(err),
+        error: err instanceof Error ? err.message : (JSON.stringify(err) ?? 'Unknown error'),
       });
       throw err;
     }
@@ -64,7 +64,7 @@ export class AnalyticsDashboardService {
       this.logger.error('[AnalyticsDashboardService] Failed to get dashboard:', {
         dashboardId,
         empresaId,
-        error: err instanceof Error ? err.message : String(err),
+        error: err instanceof Error ? err.message : (JSON.stringify(err) ?? 'Unknown error'),
       });
       return null;
     }
@@ -82,7 +82,7 @@ export class AnalyticsDashboardService {
     } catch (err) {
       this.logger.error('[AnalyticsDashboardService] Failed to list dashboards:', {
         empresaId,
-        error: err instanceof Error ? err.message : String(err),
+        error: err instanceof Error ? err.message : (JSON.stringify(err) ?? 'Unknown error'),
       });
       return [];
     }
@@ -116,7 +116,7 @@ export class AnalyticsDashboardService {
       this.logger.error('[AnalyticsDashboardService] Failed to update dashboard:', {
         dashboardId,
         empresaId,
-        error: err instanceof Error ? err.message : String(err),
+        error: err instanceof Error ? err.message : (JSON.stringify(err) ?? 'Unknown error'),
       });
       return null;
     }
@@ -138,7 +138,7 @@ export class AnalyticsDashboardService {
       this.logger.error('[AnalyticsDashboardService] Failed to delete dashboard:', {
         dashboardId,
         empresaId,
-        error: err instanceof Error ? err.message : String(err),
+        error: err instanceof Error ? err.message : (JSON.stringify(err) ?? 'Unknown error'),
       });
       return false;
     }
@@ -189,7 +189,7 @@ export class AnalyticsDashboardService {
       this.logger.error('[AnalyticsDashboardService] Failed to query widget metrics:', {
         empresaId,
         metric: widget.metric,
-        error: err instanceof Error ? err.message : String(err),
+        error: err instanceof Error ? err.message : (JSON.stringify(err) ?? 'Unknown error'),
       });
       return null;
     }
@@ -284,7 +284,7 @@ export class AnalyticsDashboardService {
       this.logger.error('[AnalyticsDashboardService] Failed to get dashboard with metrics:', {
         dashboardId,
         empresaId,
-        error: err instanceof Error ? err.message : String(err),
+        error: err instanceof Error ? err.message : (JSON.stringify(err) ?? 'Unknown error'),
       });
       return null;
     }
