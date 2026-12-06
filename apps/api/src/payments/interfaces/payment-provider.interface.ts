@@ -41,5 +41,5 @@ export interface IPaymentProvider {
   confirmPayment(intentId: string, paymentMethod?: string): Promise<PaymentConfirmResult>;
   getPaymentStatus(paymentId: string): Promise<PaymentStatusResult>;
   refundPayment(paymentId: string, monto: number, razon: string): Promise<RefundResult>;
-  verifyWebhookSignature(signature: string, payload: any): Promise<WebhookVerificationResult>;
+  verifyWebhookSignature(signature: string, payload: any, requestId?: string): Promise<WebhookVerificationResult>;
 }
