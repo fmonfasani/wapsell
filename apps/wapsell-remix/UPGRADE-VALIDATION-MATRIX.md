@@ -166,7 +166,7 @@ Existing successful CI runs on the pre-migration baseline prove only that the in
 | Type augmentation | Added under `app/types/single-fetch.d.ts`, included by `tsconfig.json` |
 | Browser regression | Added focused Chromium test for client-side `.data` navigation and loader data |
 | Container smoke | Extended to validate `/api/health` JSON payload |
-| Exact-head CI | Pending; do not count as passed until every required check completes on the candidate SHA |
+| Exact-head CI | Passed on `1beb60a375326501b2d22a0c375630d441df0222`: 30 checks reported; all required checks green, including Remix Quality, Jest, lint/typecheck, Docker smoke, Chromium E2E, B3, B4 and SonarCloud |
 | Broad multi-browser business E2E | Not run; legacy fixtures/routes/credentials remain a separate task |
 
-The v7 Framework Mode stage is a mandatory intermediate bridge to the requested React Router v8 + React 19 target, not the final migration destination. The initial review of all three custom `shouldRevalidate` implementations is complete; seven custom response-header routes still need explicit `data()`/header-merging regression coverage. Migrate deprecated `json()`/`defer()` response patterns incrementally and adopt the required route configuration without changing the existing public route contract.
+The v7 Framework Mode stage is a mandatory intermediate bridge to the requested React Router v8 + React 19 target, not the final migration destination. The initial review of all three custom `shouldRevalidate` implementations is complete. Before v7, add multi-loader response-header merge tests for the seven custom-header routes (including MFA `Set-Cookie`), migrate custom status/header responses to `data()` where needed, and convert `json()` wrappers incrementally without changing the public route contract.
