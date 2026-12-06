@@ -28,13 +28,12 @@ The post-merge B4 run on `main` is a separate verification and must be evaluated
 
 The working branch `migration/full-otrarondamas` was fast-forwarded to the merged mainline before beginning the approved final upgrade.
 
-Current candidate commit after lockfile regeneration:
-`98ab321264b9538ca47dc6134fbe53e721a07266`.
+Current candidate commit: `044652aa33b13625039e9a7e3d0528a9a99fddb0` (React Router 8.5.3, React 19.2.7).
 
 Pinned framework/toolchain versions in `apps/wapsell-remix/package.json` and the regenerated lockfile:
 - React / React DOM: `19.2.7`.
 - React Router: `8.5.3`.
-- `@react-router/node`, `@react-router/serve`, `@react-router/dev`, `@react-router/fs-routes`: `8.5.3`.
+- `@react-router/node`, `@react-router/serve`, `@react-router/dev`, `@react-router/fs-routes`: `8.5.3` (published versions only).
 - Vite: `8.4.1`.
 - Node engine floor: `>=22.22.0`.
 - React type packages: v19.
@@ -61,7 +60,7 @@ The lockfile was regenerated from a clean dependency graph by GitHub Actions run
 | RR8 production build | Must run against candidate source | Pending |
 | Critical browser E2E | Route discovery, Single Fetch, auth/MFA and critical ERP journeys | Pending |
 | Docker build and container health | Must run against RR8 production artifact | Pending |
-| Dependency security audit | Review findings without weakening the security gate | Pending |
+| Dependency security audit | Socket.IO updated to 4.8.4; `minimatch` remains blocked by upstream fs-routes dependency range and API use; see PR #21 blocker | Blocked |
 | Production cutover | Explicitly excluded; requires separate Owner authorization | Not authorized |
 
 A successful lockfile generation is not evidence that installation, typecheck, tests, build, E2E or Docker runtime pass. The next app-path commit triggers the existing F0 and Remix migration quality workflows against the updated lockfile.
@@ -84,7 +83,7 @@ No changes are authorized to:
 2. Fix migration-introduced incompatibilities without broad type suppressions or unsafe casts.
 3. Run focused Chromium tests for lazy route discovery and Single Fetch, then critical auth/MFA, ERP, storefront, upload and PWA journeys.
 4. Build and smoke-test the production Docker image, including `/api/health` and Docker HEALTHCHECK.
-5. Review npm audit output and resolve or disposition vulnerabilities without weakening the gate.
+5. Resolve the remaining dependency advisories at source (upstream fs-routes/minimatch API and engine.io-client/ws) without overrides that break package APIs or weakening the gate.
 6. Review the complete diff and exact-head CI before opening a merge-ready PR.
 7. Keep production unchanged; cutover requires separate explicit authorization.
 
