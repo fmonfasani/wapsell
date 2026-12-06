@@ -201,8 +201,8 @@ All four approved, isolated future-flag changes are now merged:
 
 ### Remaining Stage B work
 
-- Review action 4xx/5xx revalidation and custom `shouldRevalidate` paths before the v7 Framework Mode conversion.
-- Convert custom response status/header handling to `data()` where needed and add route header merging for data requests.
+- Initial action 4xx/5xx revalidation and all three custom `shouldRevalidate` implementations have been inspected; retain targeted regression coverage for MFA activation, cart sync/order and delivery quotes.
+- Convert custom response status/header handling to `data()` where needed and add route header merging for data requests; seven route modules have custom response headers and no route-level `headers` exports currently exist.
 - Migrate `json()` wrappers route-by-route to naked object returns; preserve externally consumed resource routes as explicit HTTP `Response` values.
 - `v3_routeConfig` remains a separate route-convention migration. Preserve the 118 file-based route modules through an explicit route-config adapter rather than opportunistic route renaming.
 - Full multi-browser business E2E remains a separate fixture-repair task; focused Chromium migration tests do not substitute for it.
