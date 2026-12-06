@@ -38,6 +38,6 @@ test.describe('Single Fetch', () => {
 
     expect(result.status).toBe(200);
     expect(result.cacheControl).toBe('private, max-age=60');
-    expect(result.contentType).toContain('turbo-stream');
+    expect(result.contentType).toBe('text/x-script');
   });
 });
