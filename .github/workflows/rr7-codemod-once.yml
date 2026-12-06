@@ -31,7 +31,7 @@ jobs:
 
       - name: Run official Remix v2 to React Router v7 codemod
         working-directory: apps/wapsell-remix
-        run: npx --yes codemod remix/2/react-router/upgrade
+        run: npx --yes codemod@0.18.13 remix/2/react-router/upgrade --no-interactive
 
       - name: Install migrated dependencies and generate lockfile
         working-directory: apps/wapsell-remix
