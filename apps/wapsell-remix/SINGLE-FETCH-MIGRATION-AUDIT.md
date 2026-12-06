@@ -51,17 +51,27 @@ The reviewed 4xx branches are validation failures or failed API operations; no l
 - Do not mass-rewrite all `json()` calls in this flag-enabling change. Remix v2 keeps `json()`/`defer()` available under Single Fetch; route-by-route conversion is safer and easier to validate.
 - Convert plain JSON returns to naked objects incrementally.
 - Convert custom status/header responses to the `data()` utility and add/verify route header merging where required.
-- Review action 4xx/5xx revalidation and every custom `shouldRevalidate` path with business-flow tests.
+- The three existing `shouldRevalidate` implementations and the reviewed 4xx/5xx action branches were inspected. Preserve the targeted MFA, cart/order and delivery-quote regression coverage as the route tree evolves.
 - Preserve the SSE resource route as a native `Response`.
 - Do not enable `v3_routeConfig` as part of this change. Route-config adoption is a separate migration step because it changes route discovery conventions across 118 existing route modules.
 
-## Exit criteria for this candidate
+## Validation result
 
-- Exact-head typecheck, lint, unit tests and production build pass.
-- Focused Chromium Single Fetch and lazy route discovery tests pass.
-- Production Docker build and health smoke pass, including JSON response validation.
-- B3/B4, Sonar and all other required PR checks pass on the exact candidate SHA.
-- No API, authentication, cookie, PWA, SSE, database, tenant, realtime or Kafka contract changes.
+<badge>Exact-head CI passed</badge>
+
+- Candidate SHA: `1beb60a375326501b2d22a0c375630d441df0222`.
+- 30 GitHub check runs were reported; every required check completed successfully. Expected conditional/skipped jobs remain skipped.
+- Remix quality workflow passed typecheck, lint, Vitest, production build, focused Chromium lazy-discovery and Single Fetch E2E, Docker image build and production-container health smoke.
+- Jest, API lint/typecheck, B3 tenant isolation and all six B4 enforce/shadow shards plus both aggregate API verification jobs passed.
+- SonarCloud Quality Gate passed with 0 new issues, 0 accepted issues and 0 security hotspots.
+- Push workflows F0 Baseline, Remix Quality and B4 Verification Infrastructure also passed on this SHA.
+- No API, authentication, cookie, PWA, SSE, database, tenant, realtime or Kafka contract changes were introduced.
+
+## Remaining before the v7 Framework Mode bridge
+
+- Add explicit multi-loader `headers` merge tests for the seven routes listed above, including the MFA `Set-Cookie` case.
+- Migrate response status/header patterns to `data()` where required and preserve resource-route external HTTP contracts.
+- Migrate `json()` wrappers incrementally; do not combine this with the flag-enablement change.
 
 ## Official migration references
 
