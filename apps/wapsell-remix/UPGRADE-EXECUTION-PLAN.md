@@ -170,7 +170,7 @@ The migration is complete only when all are true:
 - Scripts use `remix vite:dev` / `remix vite:build`; production start uses `build/server/index.js`.
 - Vite is `^6.4.6`, compatible with Remix 2.17.5. The lockfile was regenerated with npm.
 - `remix.config.ts` was removed after moving its supported settings.
-- Dockerfile now starts the Vite server build output; Docker validation remains pending because Docker is unavailable in the execution environment.
+- Dockerfile now starts the Vite server build output; Docker build and production-container health validation are now part of the Remix migration GitHub Actions workflow; execution on the updated candidate SHA is pending because Docker is unavailable locally.
 - Server-only imports were separated from client-shared modules in password/auth constants and platform request helpers.
 - React remains 18.3.1, Remix remains 2.17.5 and React Router remains 6.30.4. No future flags have been enabled in this stage.
 

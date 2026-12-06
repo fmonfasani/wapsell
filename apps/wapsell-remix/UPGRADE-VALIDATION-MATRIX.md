@@ -130,8 +130,8 @@ Existing successful CI runs on the pre-migration baseline prove only that the in
 | Vite dev smoke | `/api/health` and `/es/auth/login` returned HTTP 200 on port 3000 |
 | Production SSR smoke | Homepage and `/api/health` returned HTTP 200 with ephemeral test environment configuration |
 | PWA static assets | Business and customer manifest paths returned HTTP 200 |
-| Docker build/container | Not run: Docker/Podman unavailable |
+| Docker build/container | Added as a GitHub Actions gate: build image, start container and require `/api/health` plus Docker HEALTHCHECK; pending on updated candidate SHA |
 | Playwright E2E | Not run; current flows require backend/test credentials |
-| GitHub Actions | Not run yet for candidate SHA |
+| GitHub Actions | Previous candidate head: Remix Quality #83, Lint/Type Check #45, Jest #76 and Sonar diagnostics #20 passed; B3 #46 passed; B4 #148 was still running. Rerun pending after adding Docker gate |
 
 This is local candidate evidence only, not a substitute for PR CI, Docker runtime validation or end-to-end integration testing.
