@@ -37,7 +37,7 @@ async function load(search = '') {
     request: new Request(`http://app.test/panel/mensajes${search}`, { headers: { Cookie: await cookie() } }),
     params: { lang: 'es' },
     context: {},
-  }) as Promise<Response>;
+  }));
 }
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
