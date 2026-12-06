@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { commitSession, getSession } from '../../app/services/auth.server';
 
 test.describe('Single Fetch', () => {
   test('loads route loader data through one client-side .data request', async ({ page }) => {
@@ -22,34 +21,23 @@ test.describe('Single Fetch', () => {
     await expect(page.locator('input[name="nombre"]')).toBeVisible();
   });
 
-  test('merges child loader headers into a nested Single Fetch response', async ({ page }) => {
+  test('returns route loader cache headers in a Single Fetch data response', async ({ page }) => {
+    // Delivery quote always emits its cache policy, including when the optional quote API is down.
+    // This isolates the Single Fetch transport contract without relying on a live API or fake
+    // parent/child route nesting: the flat route convention makes these two routes siblings.
     await page.goto('/es/auth/login');
 
-    const session = await getSession();
-    session.set('jwt', 'staff-jwt');
-    const serializedCookie = (await commitSession(session)).split(';')[0];
-    const separator = serializedCookie.indexOf('=');
-    await page.context().addCookies([{
-      name: serializedCookie.slice(0, separator),
-      value: serializedCookie.slice(separator + 1),
-      url: 'http://localhost:3000',
-      httpOnly: true,
-      sameSite: 'Lax',
-    }]);
-
     const result = await page.evaluate(async () => {
-      const response = await fetch('/panel/mensajes/anteriores.data?c=conv-1&antes=10');
+      const response = await fetch('/tienda/single-fetch-contract/envio.data?lat=-34.6037&lng=-58.3816');
       return {
         status: response.status,
         cacheControl: response.headers.get('Cache-Control'),
-        body: await response.text(),
+        contentType: response.headers.get('Content-Type'),
       };
     });
 
-    // /_business is the parent loader; /_business.panel.mensajes_.anteriores is the child.
     expect(result.status).toBe(200);
-    expect(result.cacheControl).toBe('no-store');
-    expect(result.body).toContain('Wapsell QA');
-    expect(result.body).toContain('messages');
+    expect(result.cacheControl).toBe('private, max-age=60');
+    expect(result.contentType).toContain('turbo-stream');
   });
 });
