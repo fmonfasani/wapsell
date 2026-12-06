@@ -83,17 +83,21 @@ Enable one flag per focused change, after reviewing the official migration guide
 
 ### Stage D — React Router v7 v8-compatibility flags
 
-Upgrade to the latest compatible v7 first. Adopt the official v8 future flags individually:
+**Status: individually validated on the React Router v7 bridge commit `ce18e49a7c02c09d235ce08ea5faf834908be84c`; the corresponding regression coverage and pass-through fixes are being delivered in PR #25.**
 
-- middleware;
-- split route modules;
-- Vite Environment API;
-- pass-through requests;
-- trailing-slash-aware data requests.
+| Future flag | Isolated validation on v7 | Result |
+|---|---|---|
+| `v8_middleware` | Typecheck, lint and authentication/MFA/vendor-route tests | Passed; 23/23 tests. No route module exports `middleware`/ `clientMiddleware`; `app/middleware.ts` has no runtime references and is not a framework middleware convention. No middleware behavior was activated or changed. |
+| `v8_splitRouteModules` | Production build with only this flag enabled | Passed. |
+| `v8_viteEnvironmentApi` | Production build with only this flag enabled | Passed; build output confirmed Vite Environment API usage. |
+| `v8_passThroughRequests` | Typecheck, lint and focused legacy-redirect tests with transport query parameters | Passed; 9/9 tests. Four redirect loaders now use the normalized `url.search`, preserving application query parameters while excluding `_routes`/index transport parameters. |
+| `v8_trailingSlashAwareDataRequests` | Typecheck and focused Chromium Single Fetch tests | Passed; 3/3 E2E tests. Direct `/registro/_.data` returned HTTP 200 with the Single Fetch content type. |
 
-Audit v8 breaking changes, including route metadata and matches data moving to `loaderData`, and removal of `react-router-dom`. Search the entire web app for affected imports and APIs before changing them.
+Combined validation with all five flags enabled also passed: 85 Vitest files / 588 tests, typecheck, lint, production build and 5/5 focused Chromium E2E tests.
 
-**Exit criteria:** v7 with all applicable v8 compatibility flags passes the same regression matrix.
+The v8 target removes these future flags because the corresponding behaviors are defaults. The v8 configuration explicitly sets `splitRouteModules: true`. Middleware remains intentionally unused: wiring the unreferenced `app/middleware.ts` would change authorization architecture and is outside this framework-only migration.
+
+**Exit criteria:** satisfied for the v7 compatibility behavior; PR #25 carries the final regression tests and normalized-URL fixes into the v8 target.
 
 ### Stage E — React Router v8 and React 19
 
