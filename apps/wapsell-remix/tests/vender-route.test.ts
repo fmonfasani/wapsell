@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody } from './helpers/route';
+import { formBody, toResponse } from './helpers/route';
 import { action, loader } from '../app/routes/vender';
 import { loader as oldRegister } from '../app/routes/$lang.auth.register';
 import { getSession } from '../app/services/auth.server';
 
 type Handler = (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => unknown;
 const send = async (pairs: Array<[string, string]>, path = '/vender') =>
-  (await (action as unknown as Handler)({
+  toResponse(await (action as unknown as Handler)({
     request: new Request(`http://app.test${path}`, { method: 'POST', body: formBody(pairs) }),
     params: {},
     context: {},
-  })) as Response;
+  }));
 const body = async (response: Response) => (await response.json()) as Record<string, unknown>;
 
 const business: Array<[string, string]> = [
