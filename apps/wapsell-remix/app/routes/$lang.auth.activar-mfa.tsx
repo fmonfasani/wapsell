@@ -80,7 +80,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return data({ error: 'Escribí los 6 números que muestra la app.' }, { status: 400 });
   }
   try {
-    const data = await mfaPublicPost<Record<string, unknown>>('/activar/confirmar', {
+    const enrolResult = await mfaPublicPost<Record<string, unknown>>('/activar/confirmar', {
       ticket,
       codigo: code,
       recordar: form.get('recordar') === '1',
@@ -90,12 +90,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
       'Set-Cookie',
       await commitApiSession(request, sessionFrom(data), session.get('mfaRemember') === true),
     );
-    if (typeof data.dispositivo === 'string') {
+    if (typeof enrolResult.dispositivo === 'string') {
       headers.append('Set-Cookie', await deviceCookie.serialize(data.dispositivo));
     }
     return data(
       {
-        codes: data.codigosRecuperacion as string[],
+        codes: enrolResult.codigosRecuperacion as string[],
         next: (session.get('mfaRedirect') as string | undefined) ?? `/panel`,
       },
       { headers },
