@@ -81,7 +81,7 @@ For each flag, record a separate PR/commit and compare behavior before/after:
 
 | Flag | Focused evidence | Result |
 |---|---|---|
-| `v8_middleware` | Combined five-flag typecheck/lint/unit/build; source audit finds no route middleware exports or `app/middleware.ts` module | Pass; no middleware activation |
+| `v8_middleware` | Combined five-flag typecheck/lint/unit/build; source audit finds no route middleware exports; `app/middleware.ts` contains an unreferenced custom `authMiddleware` | Pass; no middleware activation |
 | `v8_splitRouteModules` | Production build with flag alone; route-discovery E2E in combined run | Pass |
 | `v8_viteEnvironmentApi` | Production build with flag alone; Vite Environment API confirmed in combined build log | Pass |
 | `v8_passThroughRequests` | Four legacy redirects use normalized `url.search`; transport parameters excluded; typecheck/lint and 9 focused tests | Pass |
