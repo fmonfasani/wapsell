@@ -161,3 +161,16 @@ Commits on the inspected branch:
 The implementation follows Stripe's signed raw-payload/timestamp format and Mercado Pago's documented manifest. Sources: Stripe's official Node webhook implementation (<https://github.com/stripe/stripe-node/blob/master/src/Webhooks.ts>) and Mercado Pago's official webhook documentation (<https://www.mercadopago.com.ar/developers/en/docs/checkout-pro-preferences/payment-notifications>).
 
 **Validation status:** code and tests are committed, but no local Jest/typecheck run or provider sandbox delivery was executed in this session. Do not mark the webhook integration production-ready until CI and sandbox validation pass. The current payment provider classes still contain mock payment-intent/confirm/refund operations; this work only replaces webhook signature validation.
+
+
+## 9. Additional hardening — authenticated event semantics
+
+Further review identified a critical distinction between provider signature verification and authorization to change payment state:
+
+- Stripe signs the full raw event body. The controller now accepts only supported PaymentIntent event types, maps `payment_intent.succeeded` / `payment_intent.payment_failed` to the domain's internal event names, and uses `data.object.id` as the provider payment ID. The signed event ID remains the idempotency key.
+- Mercado Pago's documented manifest signs the notification's `data.id`, request ID and timestamp, but does not authenticate arbitrary JSON body fields such as `action`. The controller now checks that the body `data.id` matches the signed query identifier and acknowledges the notification without changing financial state. A future authenticated Mercado Pago API lookup is required before marking a payment completed/failed. This is intentionally fail-closed; it avoids treating unsigned notification body fields as proof of payment.
+- Added controller unit tests for Stripe event mapping, missing payment identifiers, Mercado Pago signed-ID mismatch, and the no-state-transition acknowledgement behavior.
+
+This means Mercado Pago notifications are signature-validated and safely acknowledged, but **automatic Mercado Pago payment-state synchronization is intentionally not enabled yet**. Implementing it requires a real provider API client using the correct business credential and a reconciliation flow; the current provider operations are still mocks.
+
+Validation remains pending CI completion and provider sandbox testing.
