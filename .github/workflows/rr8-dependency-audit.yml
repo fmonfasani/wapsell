@@ -1,0 +1,38 @@
+name: React Router 8 dependency audit
+
+on:
+  push:
+    branches:
+      - migration/full-otrarondamas
+    paths:
+      - "apps/wapsell-remix/package.json"
+      - "apps/wapsell-remix/package-lock.json"
+      - ".github/workflows/rr8-dependency-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rr8-dependency-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-audit:
+    name: Audit React Router 8 frontend dependency graph
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/wapsell-remix
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.22.0"
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Block migration on moderate or higher frontend vulnerabilities
+        run: npm audit --audit-level=moderate
