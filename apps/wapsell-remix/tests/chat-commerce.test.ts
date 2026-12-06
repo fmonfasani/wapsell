@@ -66,7 +66,7 @@ describe('store chat: add a shared product to the cart', () => {
   it('adds one unit to the customer’s saved cart', async () => {
     api.mockResolvedValueOnce(ok({ id: 'cart-1', CartItem: [] })).mockResolvedValueOnce(ok({}));
     const cookie = (await signInCookie(new Request('http://app.test/'), 'demo', { accessToken: 'customer-jwt', cliente: { nombre: 'Ana', email: 'a@t' } })).split(';')[0];
-    const response = (await runRoute(chatAction, {
+    const response = toResponse(await runRoute(chatAction, {
       request: new Request('http://app.test/tienda/demo/chat', {
         method: 'POST',
         body: formBody([['intent', 'cart-add'], ['productoId', 'p-1']]),
@@ -74,7 +74,7 @@ describe('store chat: add a shared product to the cart', () => {
       }),
       params: { slug: 'demo' },
       context: {},
-    })) as Response;
+    }));
     await expect(response.json()).resolves.toEqual({ ok: true, message: '', added: 'p-1' });
     expect(api.mock.calls[1][0]).toBe('http://api.test/cart/cart-1/items');
     expect(JSON.parse(String(api.mock.calls[1][1]?.body))).toEqual({ productoId: 'p-1', cantidad: 1 });
