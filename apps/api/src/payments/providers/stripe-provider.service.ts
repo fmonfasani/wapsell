@@ -87,7 +87,7 @@ export class StripeProviderService implements IPaymentProvider {
    * HMAC-SHA256(secret, `${timestamp}.${rawBody}`) and a bounded timestamp tolerance.
    * The raw request bytes are mandatory; parsed JSON must never be re-serialized for verification.
    */
-  async verifyWebhookSignature(signature: string, rawBody: Buffer | undefined) {
+  async verifyWebhookSignature(signature: string, rawBody: any) {
     if (!this.webhookSecret || !signature || !Buffer.isBuffer(rawBody)) {
       return { valid: false, payload: null };
     }
