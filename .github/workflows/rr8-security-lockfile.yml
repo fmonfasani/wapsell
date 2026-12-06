@@ -1,0 +1,46 @@
+name: Refresh React Router 8 security lockfile
+
+on:
+  push:
+    branches:
+      - fix/rr8-dependency-audit
+    paths:
+      - "apps/wapsell-remix/package.json"
+      - ".github/workflows/rr8-security-lockfile.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rr8-security-lockfile
+  cancel-in-progress: false
+
+jobs:
+  refresh-lockfile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/wapsell-remix
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: fix/rr8-dependency-audit
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.22.0"
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package-lock.json
+      - name: Regenerate lockfile
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit lockfile
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if git diff --quiet -- package-lock.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore(web): regenerate security-fixed lockfile"
+          git push origin fix/rr8-dependency-audit
