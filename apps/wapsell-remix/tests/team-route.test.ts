@@ -93,12 +93,12 @@ describe('invitation activation page', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => api(String(input), init)));
   });
   afterEach(() => vi.unstubAllGlobals());
-  const activate = (pairs: Array<[string, string]>) =>
+  const activate = async (pairs: Array<[string, string]>) =>
     toResponse(await runRoute(activateAction, {
       request: new Request('http://app.test/es/auth/activar', { method: 'POST', body: formBody(pairs) }),
       params: { lang: 'es' },
       context: {},
-    }) as Promise<Response>;
+    }));
 
   it('activates, signs the person in and opens the panel', async () => {
     api.mockResolvedValueOnce(ok({ accessToken: 'new-jwt' }));
