@@ -1,0 +1,52 @@
+name: React Router 8 lockfile refresh
+
+on:
+  push:
+    branches:
+      - migration/full-otrarondamas
+    paths:
+      - "apps/wapsell-remix/package.json"
+      - ".github/workflows/react-router8-lockfile.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rr8-lockfile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh-lockfile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/wapsell-remix
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v5
+        with:
+          ref: migration/full-otrarondamas
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.22.0"
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package-lock.json
+
+      - name: Regenerate lockfile from package.json
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Commit lockfile when dependency graph changes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json already matches package.json."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore(web): regenerate React Router 8 lockfile"
+          git push origin migration/full-otrarondamas
