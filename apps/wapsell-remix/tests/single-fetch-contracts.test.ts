@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RouterContextProvider, type LoaderFunctionArgs } from 'react-router';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { signInCookie } from '../app/services/customer-session.server';
 import { loader as previousMessagesLoader } from '../app/routes/_business.panel.mensajes_.anteriores';
@@ -15,12 +16,7 @@ import { shouldRevalidate as storeShouldRevalidate } from '../app/routes/_custom
 import { mergeRouteHeaders } from '../app/utils/route-headers.server';
 import { toResponse } from './helpers/route';
 
-type RouteArgs = {
-  request: Request;
-  params: Record<string, string>;
-  context: Record<string, never>;
-};
-type Loader = (args: RouteArgs) => Promise<unknown>;
+type Loader = (args: LoaderFunctionArgs<Readonly<RouterContextProvider>>) => unknown;
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -41,17 +37,21 @@ async function customerCookie() {
 }
 
 async function invoke(
-  loader: unknown,
+  loader: Loader,
   path: string,
   params: Record<string, string> = {},
   cookie?: string,
 ) {
-  return toResponse(await (loader as Loader)({
-    request: new Request(`http://app.test${path}`, {
-      headers: cookie ? { Cookie: cookie } : {},
-    }),
+  const request = new Request(`http://app.test${path}`, {
+    headers: cookie ? { Cookie: cookie } : {},
+  });
+  const url = new URL(request.url);
+  return toResponse(await loader({
+    request,
     params,
-    context: {},
+    context: new RouterContextProvider(),
+    url,
+    pattern: url.pathname,
   }));
 }
 
@@ -147,11 +147,15 @@ describe('Single Fetch response contracts', () => {
 
   it('preserves the external SSE resource response under Single Fetch', async () => {
     const abort = new AbortController();
-    const response = (await (streamLoader as Loader)({
-      request: new Request('http://app.test/api/stream', { signal: abort.signal }),
+    const request = new Request('http://app.test/api/stream', { signal: abort.signal });
+    const url = new URL(request.url);
+    const response = toResponse(await streamLoader({
+      request,
       params: {},
-      context: {},
-    })) as Response;
+      context: new RouterContextProvider(),
+      url,
+      pattern: url.pathname,
+    }));
 
     expect(response.headers.get('Content-Type')).toBe('text/event-stream');
     expect(response.headers.get('Cache-Control')).toBe('no-cache');

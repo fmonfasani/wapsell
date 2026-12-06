@@ -1140,7 +1140,7 @@ function Composer({
 }: Readonly<{
   conversation: Conversation;
   sender: ReturnType<typeof useFetcher<ActionData>>;
-  formRef: React.RefObject<HTMLFormElement>;
+  formRef: React.RefObject<HTMLFormElement | null>;
   cart: ConversationCart | null;
   canEditCart: boolean;
   quickReplies: QuickReply[];

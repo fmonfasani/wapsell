@@ -6,7 +6,7 @@ import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
 import { ROLE_NAMES, activityLabel, numberText, type BusinessDetail } from '~/utils/platform';
 import { formatMoney } from '~/utils/format';
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [{ title: `${data?.business.nombre ?? 'Negocio'} · Plataforma · Wapsell` }];
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [{ title: `${loaderData?.business.nombre ?? 'Negocio'} · Plataforma · Wapsell` }];
 
 /**
  * One Business seen from the platform: totals only, never its customers (OR-B4-038).

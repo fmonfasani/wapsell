@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
+import { RouterContextProvider, type ActionFunctionArgs, type LoaderFunctionArgs } from 'react-router';
 import { commitSession, getSession } from '../../app/services/auth.server';
 
 export const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -34,9 +34,10 @@ export function toResponse(value: unknown): Response {
 
 export type RouteResponse = Response;
 
-export async function runRoute(handler: Handler, args: { request: Request; params: Record<string, string>; context: Record<string, never> }): Promise<unknown> {
+export async function runRoute(handler: Handler, args: { request: Request; params: Record<string, string>; context: RouterContextProvider | Record<string, never> }): Promise<unknown> {
   const url = new URL(args.request.url);
-  const value: unknown = await handler({ ...args, url, pattern: url.pathname } as ActionFunctionArgs);
+  const context = args.context instanceof RouterContextProvider ? args.context : new RouterContextProvider();
+  const value: unknown = await handler({ request: args.request, params: args.params, context, url, pattern: url.pathname } as ActionFunctionArgs);
   return value;
 }
 

@@ -49,9 +49,9 @@ export const links = () => [
   { rel: 'stylesheet', href: checkoutStyles },
 ];
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: data ? `${data.store.nombre} | Tienda online` : 'Tienda no encontrada' },
-  { name: 'description', content: data ? `Explorá el catálogo de ${data.store.nombre} y hacé tu pedido.` : '' },
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
+  { title: loaderData ? `${loaderData.store.nombre} | Tienda online` : 'Tienda no encontrada' },
+  { name: 'description', content: loaderData ? `Explorá el catálogo de ${loaderData.store.nombre} y hacé tu pedido.` : '' },
 ];
 
 /** Saving the cart changes nothing on the page: no need to reload the catalog. */
