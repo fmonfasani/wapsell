@@ -95,7 +95,7 @@ Enable one flag per focused change, after reviewing the official migration guide
 
 Combined validation with all five flags enabled also passed: 85 Vitest files / 588 tests, typecheck, lint, production build and 5/5 focused Chromium E2E tests.
 
-The v8 target removes these future flags because the corresponding behaviors are defaults. The v8 configuration explicitly sets `splitRouteModules: true`. Middleware remains intentionally unused: wiring the unreferenced `app/middleware.ts` would change authorization architecture and is outside this framework-only migration.
+The v8 target removes these future flags because the corresponding behaviors are defaults. The v8 configuration explicitly sets `splitRouteModules: true`. Middleware remains intentionally unused: `app/middleware.ts` contains an unreferenced custom `authMiddleware` function. Wiring it into the RR8 route pipeline would change authorization architecture and is outside this framework-only migration.
 
 **Exit criteria:** satisfied for the v7 compatibility behavior; PR #25 carries the final regression tests and normalized-URL fixes into the v8 target.
 
