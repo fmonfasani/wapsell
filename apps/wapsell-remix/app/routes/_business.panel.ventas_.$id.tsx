@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from '@remix-run/react';
+import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useSearchParams } from 'react-router';
 import { useState } from 'react';
 import { ArrowLeft, Printer, RotateCcw } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';

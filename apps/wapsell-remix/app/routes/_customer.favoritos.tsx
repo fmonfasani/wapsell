@@ -1,5 +1,11 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import {
+  json,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import { Link, useLoaderData } from 'react-router';
 import { Heart } from 'lucide-react';
 import { buyerApi, getBuyer } from '~/services/buyer-session.server';
 import { loginTo, type FavoriteProduct } from '~/utils/explorer';

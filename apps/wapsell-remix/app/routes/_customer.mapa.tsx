@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useSearchParams } from '@remix-run/react';
+import { json, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData, useSearchParams } from 'react-router';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { getBuyer } from '~/services/buyer-session.server';
 import { mapTiles } from '~/services/map.server';

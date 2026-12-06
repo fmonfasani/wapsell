@@ -1,6 +1,6 @@
 import { platformRequest } from '~/services/platform.server';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useParams } from '@remix-run/react';
+import { json, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
 import { numberText, type PlatformOverview } from '~/utils/platform';

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useLoaderData, useSubmit } from '@remix-run/react';
+import { json, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useLoaderData, useSubmit } from 'react-router';
 import { Heart, SlidersHorizontal, Store, X } from 'lucide-react';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorerSearch } from '~/services/store.server';

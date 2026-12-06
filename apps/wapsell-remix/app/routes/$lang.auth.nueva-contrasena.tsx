@@ -1,10 +1,5 @@
-import {
-  json,
-  type ActionFunctionArgs,
-  type LoaderFunctionArgs,
-  type MetaFunction,
-} from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from '@remix-run/react';
+import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { MIN_PASSWORD_LENGTH, PasswordField } from '~/components/auth/PasswordField';
 import { INVALID_LINK } from '~/constants/password';

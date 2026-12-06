@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useSearchParams } from '@remix-run/react';
+import { json, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData, useSearchParams } from 'react-router';
 import { Flame, Heart, Map as MapIcon, Store, Tag } from 'lucide-react';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorer } from '~/services/store.server';

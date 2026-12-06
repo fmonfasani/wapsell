@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { json, type LoaderFunctionArgs } from 'react-router';
 import { fetchExplorerSuggestions } from '~/services/store.server';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 

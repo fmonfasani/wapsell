@@ -1,5 +1,5 @@
-import type { LoaderFunction } from '@remix-run/node';
-import { Outlet, useParams } from '@remix-run/react';
+import type { LoaderFunction } from 'react-router';
+import { Outlet, useParams } from 'react-router';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const headers = mergeRouteHeaders;

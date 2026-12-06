@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { json, type LoaderFunctionArgs } from 'react-router';
 import { fetchStoreCatalog } from '~/services/store.server';
 import { EMPTY_LISTING, listingQuery } from '~/utils/store-browse';
 

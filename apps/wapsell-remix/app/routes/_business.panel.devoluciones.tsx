@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { CalendarDays, CheckCircle2, CircleDollarSign, Clock, ExternalLink, Eye, PackageOpen, Plus, RotateCcw, Tag } from 'lucide-react';
 import { FilterBar, KpiCards, PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';

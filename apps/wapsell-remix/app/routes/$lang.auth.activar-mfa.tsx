@@ -5,7 +5,7 @@ import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
+} from 'react-router';
 import {
   Form,
   Link,
@@ -14,7 +14,7 @@ import {
   useNavigation,
   useParams,
   type ShouldRevalidateFunction,
-} from '@remix-run/react';
+} from 'react-router';
 import QRCode from 'qrcode';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { guardedClientAction, useRetryOnCut } from '~/utils/connection';

@@ -1,5 +1,5 @@
-import { json, redirect, type LinksFunction, type LoaderFunctionArgs } from '@remix-run/node';
-import { Outlet, useLoaderData, useParams } from '@remix-run/react';
+import { json, redirect, type LinksFunction, type LoaderFunctionArgs } from 'react-router';
+import { Outlet, useLoaderData, useParams } from 'react-router';
 import { useEffect } from 'react';
 import { AppShell, type ShellUser } from '~/components/panel/AppShell';
 import { LiveContext, useLiveSource } from '~/hooks/useLiveUpdates';

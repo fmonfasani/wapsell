@@ -1,4 +1,4 @@
-import type { HeadersFunction } from '@remix-run/node';
+import type { HeadersFunction } from 'react-router';
 
 type HeadersWithSetCookie = Headers & {
   getSetCookie?: () => string[];

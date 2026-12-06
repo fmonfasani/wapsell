@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useFetcher, useLoaderData, type ShouldRevalidateFunction } from '@remix-run/react';
+import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useFetcher, useLoaderData, type ShouldRevalidateFunction } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { CatalogControls } from '~/components/store/CatalogControls';
 import { StoreHeader } from '~/components/store/StoreHeader';
