@@ -43,7 +43,7 @@ describe('Mis pedidos: pay action', () => {
       request: new Request('http://app.test/tienda/demo/cuenta', { method: 'POST', body: formBody(pairs), headers: cookie ? { Cookie: cookie } : {} }),
       params: { slug: 'demo' },
       context: {},
-    }) as Promise<Response>;
+    }));
   };
 
   it('sends the customer to the Mercado Pago checkout the API creates', async () => {
