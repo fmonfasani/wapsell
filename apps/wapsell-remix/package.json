@@ -1,7 +1,7 @@
 {
   "name": "wapsell-remix",
   "version": "1.0.0",
-  "description": "Wapsell Remix application",
+  "description": "Wapsell web application — React Router Framework Mode",
   "type": "module",
   "scripts": {
     "dev": "react-router dev",
