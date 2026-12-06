@@ -164,7 +164,7 @@ The migration is complete only when all are true:
 
 ## 8. Current implementation status and next engineering action
 
-### Stage A — implemented in the migration branch; awaiting CI and Docker verification
+### Stage A — implemented and verified on the migration branch
 
 - `vite.config.ts` configures the Remix Vite plugin, preserves `ignoredRouteFiles` and ESM server output, maps the `~` alias, and pins the dev server to port 3000.
 - Scripts use `remix vite:dev` / `remix vite:build`; production start uses `build/server/index.js`.
@@ -174,8 +174,11 @@ The migration is complete only when all are true:
 - Server-only imports were separated from client-shared modules in password/auth constants and platform request helpers.
 - React remains 18.3.1, Remix remains 2.17.5 and React Router remains 6.30.4. No future flags have been enabled in this stage.
 
-Local evidence: clean `npm ci`, typecheck, lint, 81 Vitest files / 574 tests, Vite production build, dev `/api/health` and login route HTTP 200, production SSR homepage and `/api/health` HTTP 200, both PWA manifest paths HTTP 200. Docker, Playwright E2E and GitHub CI remain pending.
+Local evidence: clean `npm ci`, typecheck, lint, 81 Vitest files / 574 tests, Vite production build, dev `/api/health` and login route HTTP 200, production SSR homepage and `/api/health` HTTP 200, both PWA manifest paths HTTP 200. GitHub Actions on SHA `6e40abea591cb84d89ee42c38660c0bc78728df4`: Remix typecheck/lint/unit tests/build/Docker build/container smoke all passed; F0 Baseline passed. B4 verification remains in progress. Playwright E2E has not been run.
 
-### Next step — Stage B
+### Stage B — first flag enabled
 
-Audit and enable Remix v2 future flags individually, starting with `v3_fetcherPersist`, `v3_relativeSplatPath`, `v3_throwAbortReason`, `v3_lazyRouteDiscovery`, and only after response-contract review `v3_singleFetch`. The final target remains React Router 8 + React 19.
+- `v3_throwAbortReason` is enabled in the Remix Vite plugin configuration as an isolated compatibility change. The application has no custom `handleError` export or custom server error handler in the inspected root/runtime; the existing middleware does not branch on abort error messages. This flag changes the reason thrown for aborted server requests to `request.signal.reason`.
+- Validation for this change is pending on the new commit. Keep the remaining flags separate: `v3_fetcherPersist` requires auditing fetcher unmount/pending behavior; `v3_relativeSplatPath` requires auditing relative links under splat routes; `v3_lazyRouteDiscovery` requires deep-link and client navigation regression coverage; `v3_singleFetch` remains blocked on loader/action response serialization, headers, cookies, redirects and resource-route audit.
+
+The final target remains React Router 8 + React 19.

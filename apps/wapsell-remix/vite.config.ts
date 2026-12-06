@@ -14,6 +14,9 @@ export default defineConfig({
   },
   plugins: [
     remix({
+      future: {
+        v3_throwAbortReason: true,
+      },
       ignoredRouteFiles: ['**/.*'],
       serverModuleFormat: 'esm',
     }),
