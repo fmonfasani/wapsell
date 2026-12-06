@@ -335,11 +335,17 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
     };
   }): Promise<{ handled: boolean }> {
     const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET ?? '';
-    const dataId =
-      input.query['data.id'] ??
-      (input.body.data?.id !== undefined ? String(input.body.data.id) : undefined);
-    if (!validMercadoPagoSignature(input.signature, input.requestId, dataId, secret)) {
-      throw new UnauthorizedException('Firma de Mercado Pago inválida');
+    // data.id must come from the signed query string. Falling back to the JSON body
+    // would let an unsigned body field choose which provider payment is fetched.
+    const dataId = input.query['data.id'];
+    const bodyDataId =
+      input.body.data?.id !== undefined ? String(input.body.data.id) : undefined;
+    if (
+      !dataId ||
+      (bodyDataId !== undefined && bodyDataId.toLowerCase() !== dataId.toLowerCase()) ||
+      !validMercadoPagoSignature(input.signature, input.requestId, dataId, secret)
+    ) {
+      throw new UnauthorizedException('Firma o identificador de notificación de Mercado Pago inválido');
     }
     const type = input.body.type ?? input.query.type ?? input.query.topic;
     if (type !== 'payment' || !dataId || input.body.user_id === undefined)
