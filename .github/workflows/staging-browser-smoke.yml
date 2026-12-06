@@ -1,0 +1,99 @@
+name: Staging real-browser smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact main commit SHA expected on both staging images
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wapsell-staging-browser-smoke
+  cancel-in-progress: false
+
+jobs:
+  browser-smoke:
+    name: Verify staging image identity and browser journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Validate candidate SHA
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::expected_sha must be a full 40-character commit SHA"; exit 1; }
+          [[ "$EXPECTED_SHA" == "$WORKFLOW_SHA" ]] || { echo "::error::Dispatch this workflow from the exact main commit being tested"; exit 1; }
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.expected_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: apps/wapsell-remix
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install Chromium
+        working-directory: apps/wapsell-remix
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Establish SSH tunnel and verify deployed image revisions
+        env:
+          SSH_KEY: ${{ secrets.STAGING_HETZNER_SSH_KEY }}
+          SSH_HOST: ${{ secrets.STAGING_HETZNER_HOST }}
+          SSH_PORT: ${{ secrets.STAGING_HETZNER_PORT }}
+          SSH_USER: ${{ secrets.STAGING_HETZNER_USER }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -Eeuo pipefail
+          [[ -n "$SSH_KEY" && -n "$SSH_HOST" && -n "$SSH_USER" ]] || { echo "::error::Staging SSH secrets are incomplete"; exit 1; }
+          [[ "$SSH_PORT" =~ ^[0-9]+$ ]] || { echo "::error::Staging SSH port is invalid"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/staging_key -p "$SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes "$SSH_USER@$SSH_HOST" \
+            "set -Eeuo pipefail; for name in wapsell-staging-web wapsell-staging-api; do actual=\$(docker inspect --format='{{ index .Config.Labels \"org.opencontainers.image.revision\" }}' \"\$name\"); echo \"\$name revision=\$actual\"; [[ \"\$actual\" == \"$EXPECTED_SHA\" ]] || { echo '::error::Staging image revision mismatch'; exit 1; }; done"
+          ssh -i ~/.ssh/staging_key -p "$SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -N \
+            -L 18601:127.0.0.1:18601 "$SSH_USER@$SSH_HOST" &
+          echo "SSH_TUNNEL_PID=$!" >> "$GITHUB_ENV"
+
+      - name: Check staging web health
+        run: |
+          set -Eeuo pipefail
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent --show-error http://127.0.0.1:18601/api/health; then
+              echo
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Staging web health endpoint did not respond"
+          exit 1
+
+      - name: Run read-only real-browser smoke
+        working-directory: apps/wapsell-remix
+        env:
+          STAGING_BASE_URL: http://127.0.0.1:18601
+          CI: 'true'
+        run: ./node_modules/.bin/playwright test --config=playwright.staging.config.ts
+
+      - name: Close SSH tunnel
+        if: always()
+        run: |
+          if [[ -n "${SSH_TUNNEL_PID:-}" ]]; then
+            kill "$SSH_TUNNEL_PID" 2>/dev/null || true
+          fi
