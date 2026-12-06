@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, runRoute } from './helpers/route';
+import { formBody, ok, runRoute, toResponse } from './helpers/route';
 import { action } from '../app/routes/_customer.tienda_.$slug_.cuenta_.devolucion.$ventaId';
 import { signInCookie } from '../app/services/customer-session.server';
 
@@ -27,7 +27,7 @@ describe('Mis compras: request a return', () => {
     const cookie = signedIn
       ? (await signInCookie(new Request('http://app.test/'), 'demo', { accessToken: 'customer-jwt', cliente: { nombre: 'Ana', email: 'a@t' } })).split(';')[0]
       : '';
-    return runRoute(action, {
+    return toResponse(await runRoute(action, {
       request: new Request('http://app.test/tienda/demo/cuenta/devolucion/v-1', {
         method: 'POST',
         body: formBody(pairs),
