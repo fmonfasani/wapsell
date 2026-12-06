@@ -199,7 +199,7 @@ The v7 Framework Mode stage is a mandatory intermediate bridge to the requested 
 | Vite production build (client + SSR) | Passed; Vite Environment API experimental mode reported as expected |
 | Chromium route discovery + Single Fetch | 5/5 passed, including a trailing-slash request to `/registro/_.data` returning HTTP 200 and `text/x-script` |
 | Pass-through redirect regression | 9 focused tests passed across four legacy redirect routes; application query parameters are preserved and router transport parameters are not propagated |
-| Middleware source audit | No `app/middleware.ts`, route `middleware`, or `clientMiddleware` exports exist; enabling the flag does not introduce middleware behavior or alter current route contracts |
+| Middleware source audit | `app/middleware.ts` exports an unreferenced custom `authMiddleware`; no route `middleware`/`clientMiddleware` exports or call sites exist, so enabling the flag does not wire this legacy function or alter current route contracts |
 | Docker / production deployment | Not run for the isolated v7 compatibility worktree; no deployment performed |
 
 The Stage D follow-up is tracked in [PR #25](https://github.com/fmonfasani/wapsell/pull/25), branch `migration/rr8-stage-d-compat-validation`. It carries the normalized `url.search` redirect handling and regression coverage into the RR8 target branch. PR checks remain the final exact-head CI gate; this isolated local validation is not a substitute for those checks.
