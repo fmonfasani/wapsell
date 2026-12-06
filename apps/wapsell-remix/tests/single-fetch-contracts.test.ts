@@ -78,11 +78,12 @@ describe('Single Fetch header merging', () => {
       errorHeaders: new Headers(),
     } as Parameters<typeof mergeRouteHeaders>[0]);
 
-    expect(merged.get('X-Parent-Route')).toBe('business');
-    expect(merged.get('X-Loader-Route')).toBe('messages');
-    expect(merged.get('X-Action-Route')).toBe('messages-action');
-    expect(merged.get('Cache-Control')).toBe('no-store');
-    expect((merged as Headers & { getSetCookie: () => string[] }).getSetCookie()).toEqual([
+    const mergedHeaders = new Headers(merged);
+    expect(mergedHeaders.get('X-Parent-Route')).toBe('business');
+    expect(mergedHeaders.get('X-Loader-Route')).toBe('messages');
+    expect(mergedHeaders.get('X-Action-Route')).toBe('messages-action');
+    expect(mergedHeaders.get('Cache-Control')).toBe('no-store');
+    expect((mergedHeaders as Headers & { getSetCookie: () => string[] }).getSetCookie()).toEqual([
       'parent-session=one; Path=/; HttpOnly',
       'loader-session=two; Path=/; HttpOnly',
       'device=three; Path=/; Secure',
