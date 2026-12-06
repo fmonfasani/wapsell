@@ -1,4 +1,7 @@
 import { Outlet, useParams } from '@remix-run/react';
+
+export const headers = mergeRouteHeaders;
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
 import type { LoaderFunction } from '@remix-run/node';
 
 export const loader: LoaderFunction = async ({ params }) => {
