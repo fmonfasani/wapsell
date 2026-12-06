@@ -1,4 +1,5 @@
 import { parseFormData } from '@remix-run/form-data-parser';
+import { data } from 'react-router';
 import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -57,7 +58,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ),
   ]);
   const { DocumentoLegajo, ...json } = dossier;
-  return json({
+  return data({
     rol: (user?.rol as string) ?? '',
     // OR-B4-060: the API's current state wins over the session (a rejection shows right away).
     estadoLegajo: status?.estadoLegajo ?? (user?.estadoLegajo as string | null) ?? null,
