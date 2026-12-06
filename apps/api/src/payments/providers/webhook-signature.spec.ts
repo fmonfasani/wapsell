@@ -1,99 +1,110 @@
-import { createHmac } from 'crypto';
+import { createHmac } from 'node:crypto';
 import { StripeProviderService } from './stripe-provider.service';
 import { MercadoPagoProviderService } from './mercadopago-provider.service';
 
-// The webhook secrets used to fall back to values committed in the repository
-// ('whsec_test_mock' / 'webhook_test_mock'), so anyone could sign an event when
-// the environment variable was missing. Verification must fail closed instead.
 describe('payment webhook signature verification', () => {
-  const payload = { id: 'evt_1', paymentId: 'pi_1' };
-  const sign = (secret: string) =>
-    createHmac('sha256', secret).update(JSON.stringify(payload)).digest('hex');
-
   const withEnv = <T>(vars: Record<string, string | undefined>, build: () => T): T => {
-    const previous = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
-    for (const [k, v] of Object.entries(vars)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+    const previous = Object.fromEntries(Object.keys(vars).map((key) => [key, process.env[key]]));
+    for (const [key, value] of Object.entries(vars)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
     }
     try {
       return build();
     } finally {
-      for (const [k, v] of Object.entries(previous)) {
-        if (v === undefined) delete process.env[k];
-        else process.env[k] = v;
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
       }
     }
   };
 
   describe('Stripe', () => {
-    it('rejects every signature when STRIPE_WEBHOOK_SECRET is not set', async () => {
-      const provider = withEnv(
-        { STRIPE_WEBHOOK_SECRET: undefined },
-        () => new StripeProviderService(),
-      );
+    const rawBody = Buffer.from('{"id":"evt_1","type":"payment_intent.succeeded"}', 'utf8');
+    const secret = 'whsec_configured';
+    const signedHeader = (timestamp: number, body = rawBody) => {
+      const digest = createHmac('sha256', secret)
+        .update(Buffer.concat([Buffer.from(`${timestamp}.`), body]))
+        .digest('hex');
+      return `t=${timestamp},v1=${digest}`;
+    };
 
-      await expect(
-        provider.verifyWebhookSignature(sign('whsec_test_mock'), payload),
-      ).resolves.toEqual({
-        valid: false,
-      });
-      await expect(provider.verifyWebhookSignature(sign(''), payload)).resolves.toEqual({
-        valid: false,
-      });
+    it('rejects signatures when the webhook secret is missing', async () => {
+      const provider = withEnv({ STRIPE_WEBHOOK_SECRET: undefined }, () => new StripeProviderService());
+      await expect(provider.verifyWebhookSignature(signedHeader(Math.floor(Date.now() / 1000)), rawBody))
+        .resolves.toMatchObject({ valid: false });
     });
 
-    it('accepts the signature made with the configured secret and rejects any other', async () => {
-      const provider = withEnv(
-        { STRIPE_WEBHOOK_SECRET: 'whsec_configured' },
-        () => new StripeProviderService(),
-      );
+    it('verifies the raw payload using Stripe timestamped v1 signatures', async () => {
+      const provider = withEnv({ STRIPE_WEBHOOK_SECRET: secret }, () => new StripeProviderService());
+      const timestamp = Math.floor(Date.now() / 1000);
+      await expect(provider.verifyWebhookSignature(signedHeader(timestamp), rawBody))
+        .resolves.toEqual({
+          valid: true,
+          payload: { id: 'evt_1', type: 'payment_intent.succeeded' },
+        });
+    });
 
-      await expect(
-        provider.verifyWebhookSignature(sign('whsec_configured'), payload),
-      ).resolves.toEqual({
-        valid: true,
-        payload,
-      });
-      await expect(
-        provider.verifyWebhookSignature(sign('whsec_other'), payload),
-      ).resolves.toMatchObject({
-        valid: false,
-      });
-      await expect(provider.verifyWebhookSignature('short', payload)).resolves.toMatchObject({
-        valid: false,
-      });
+    it('rejects modified payloads, invalid signatures, and stale timestamps', async () => {
+      const provider = withEnv({ STRIPE_WEBHOOK_SECRET: secret }, () => new StripeProviderService());
+      const timestamp = Math.floor(Date.now() / 1000);
+      await expect(provider.verifyWebhookSignature(signedHeader(timestamp), Buffer.from('{}')))
+        .resolves.toMatchObject({ valid: false });
+      await expect(provider.verifyWebhookSignature('t=1,v1=deadbeef', rawBody))
+        .resolves.toMatchObject({ valid: false });
+      await expect(provider.verifyWebhookSignature(signedHeader(timestamp - 600), rawBody))
+        .resolves.toMatchObject({ valid: false });
+      await expect(provider.verifyWebhookSignature(signedHeader(timestamp), undefined))
+        .resolves.toMatchObject({ valid: false });
     });
   });
 
-  describe('MercadoPago', () => {
-    it('rejects every signature when MERCADOPAGO_WEBHOOK_TOKEN is not set', async () => {
+  describe('Mercado Pago', () => {
+    const secret = 'mp_webhook_secret';
+    const dataId = 'ABC123';
+    const requestId = 'request-123';
+    const timestamp = '1742505638683';
+    const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${timestamp};`;
+    const digest = createHmac('sha256', secret).update(manifest).digest('hex');
+    const signature = `ts=${timestamp},v1=${digest}`;
+
+    it('rejects signatures when the webhook secret or required headers are missing', async () => {
       const provider = withEnv(
         { MERCADOPAGO_WEBHOOK_TOKEN: undefined },
         () => new MercadoPagoProviderService(),
       );
-
-      await expect(
-        provider.verifyWebhookSignature(`ts=1,v1=${sign('webhook_test_mock')}`, payload),
-      ).resolves.toEqual({ valid: false });
-    });
-
-    it('accepts the v1 value made with the configured token and rejects any other', async () => {
-      const provider = withEnv(
-        { MERCADOPAGO_WEBHOOK_TOKEN: 'mp_configured' },
+      await expect(provider.verifyWebhookSignature(signature, dataId, requestId))
+        .resolves.toMatchObject({ valid: false });
+      const configured = withEnv(
+        { MERCADOPAGO_WEBHOOK_TOKEN: secret },
         () => new MercadoPagoProviderService(),
       );
+      await expect(configured.verifyWebhookSignature(signature, undefined, requestId))
+        .resolves.toMatchObject({ valid: false });
+    });
 
-      await expect(
-        provider.verifyWebhookSignature(`ts=1,v1=${sign('mp_configured')}`, payload),
-      ).resolves.toEqual({ valid: true, payload });
-      await expect(
-        provider.verifyWebhookSignature(`ts=1,v1=${sign('mp_other')}`, payload),
-      ).resolves.toMatchObject({ valid: false });
-      // The old check accepted any header that merely contained the digest.
-      await expect(
-        provider.verifyWebhookSignature(`junk${sign('mp_configured')}junk`, payload),
-      ).resolves.toMatchObject({ valid: false });
+    it('verifies the documented manifest with data.id, x-request-id and ts', async () => {
+      const provider = withEnv(
+        { MERCADOPAGO_WEBHOOK_TOKEN: secret },
+        () => new MercadoPagoProviderService(),
+      );
+      await expect(provider.verifyWebhookSignature(signature, dataId, requestId))
+        .resolves.toEqual({ valid: true, payload: null });
+    });
+
+    it('rejects a changed data id, request id, timestamp, or digest', async () => {
+      const provider = withEnv(
+        { MERCADOPAGO_WEBHOOK_TOKEN: secret },
+        () => new MercadoPagoProviderService(),
+      );
+      await expect(provider.verifyWebhookSignature(signature, 'different-id', requestId))
+        .resolves.toMatchObject({ valid: false });
+      await expect(provider.verifyWebhookSignature(signature, dataId, 'different-request'))
+        .resolves.toMatchObject({ valid: false });
+      await expect(provider.verifyWebhookSignature('ts=1,v1=deadbeef', dataId, requestId))
+        .resolves.toMatchObject({ valid: false });
+      await expect(provider.verifyWebhookSignature(`junk${signature}`, dataId, requestId))
+        .resolves.toMatchObject({ valid: false });
     });
   });
 });
