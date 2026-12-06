@@ -87,10 +87,10 @@ Enable one flag per focused change, after reviewing the official migration guide
 
 | Future flag | Isolated validation on v7 | Result |
 |---|---|---|
-| `v8_middleware` | Typecheck, lint and authentication/MFA/vendor-route tests | Passed; 23/23 tests. No route module exports `middleware`/ `clientMiddleware`; `app/middleware.ts` has no runtime references and is not a framework middleware convention. No middleware behavior was activated or changed. |
-| `v8_splitRouteModules` | Production build with only this flag enabled | Passed. |
-| `v8_viteEnvironmentApi` | Production build with only this flag enabled | Passed; build output confirmed Vite Environment API usage. |
-| `v8_passThroughRequests` | Typecheck, lint and focused legacy-redirect tests with transport query parameters | Passed; 9/9 tests. Four redirect loaders now use the normalized `url.search`, preserving application query parameters while excluding `_routes`/index transport parameters. |
+| `v8_middleware` | Combined five-flag typecheck, lint, unit tests and build; middleware source audit | Passed in combined validation. No route module exports `middleware`/`clientMiddleware`; no `app/middleware.ts` module is present, so no middleware behavior is activated. |
+| `v8_splitRouteModules` | Production build with only this flag enabled; combined route-discovery E2E | Passed. |
+| `v8_viteEnvironmentApi` | Production build with only this flag enabled; combined production build | Passed; combined build confirmed Vite Environment API usage. |
+| `v8_passThroughRequests` | Typecheck, lint and focused legacy-redirect tests with transport query parameters | Passed; 9/9 tests. Four redirect loaders use normalized `url.search`, preserving application query parameters while excluding `_routes`/index transport parameters. |
 | `v8_trailingSlashAwareDataRequests` | Typecheck and focused Chromium Single Fetch tests | Passed; 3/3 E2E tests. Direct `/registro/_.data` returned HTTP 200 with the Single Fetch content type. |
 
 Combined validation with all five flags enabled also passed: 85 Vitest files / 588 tests, typecheck, lint, production build and 5/5 focused Chromium E2E tests.
