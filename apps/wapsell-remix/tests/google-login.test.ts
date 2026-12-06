@@ -18,7 +18,7 @@ describe('sign in with Google', () => {
     context: {},
   });
 
-  it('hands the browser to the API', () => {
+  it('hands the browser to the API', async () => {
     expect((await runRoute(start, at('')) as Response).headers.get('Location')).toBe('https://api.wapsell.com/auth/google');
   });
 
