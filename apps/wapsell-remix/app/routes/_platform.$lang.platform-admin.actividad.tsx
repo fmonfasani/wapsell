@@ -1,5 +1,5 @@
 import { platformRequest } from '~/services/platform.server';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
+import { type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Link, useLoaderData } from '@remix-run/react';
 import { requireAuth } from '~/services/auth.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
@@ -18,7 +18,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     token,
     `/activity?months=${months}`,
   );
-  return json({ meses, months });
+  return { meses, months };
 }
 
 export default function PlatformActivity() {
