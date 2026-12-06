@@ -19,17 +19,19 @@ A second architectural risk is the split database access model: `PrismaService` 
 
 ## 2. Findings
 
-### SEC-01 — Payment webhook endpoints are blocked by global JWT authentication
+### SEC-01 — Payment webhook endpoints were blocked by global JWT authentication
 
 - **Severity:** Critical (functional/security boundary)
-- **Status:** Verified in source
+- **Status:** Code remediation committed; automated test execution pending
 - **Evidence:**
   - `apps/api/src/app.module.ts` registers `JwtAuthGuard` as the first global `APP_GUARD`.
   - `apps/api/src/payments/payment.controller.ts` declares `POST /pagos/webhooks/stripe` and `POST /pagos/webhooks/mercadopago`, but neither handler nor controller is marked `@Public()`.
   - The same controller contains an explicit note: the routes remain behind global JwtAuthGuard; providers send no JWT; real deliveries are rejected until the provider integration is replaced.
   - The handlers verify a signature only after the global guard has already run.
 - **Impact:** real provider callbacks cannot reach signature verification/dispatch without an application JWT. Payment state may fail to reconcile from provider events.
-- **Required remediation:** make only the provider callback routes public to the JWT layer, retain strict provider signature authentication, validate provider-specific signed message format and timestamp/replay window, then resolve tenant ownership from stored payment/refund records. Add HTTP-level tests proving no JWT + valid signature succeeds, invalid/missing signature fails, and JWT is not the webhook credential.
+- **Remediation committed:** only `handleStripeWebhook` and `handleMercadoPagoWebhook` now carry `@Public()`, which exempts those handlers from the global JWT guard. Both retain `@CanonicalPermission(PROVIDER_WEBHOOK)`, mandatory signature checks, and stored-record tenant resolution. Ordinary payment routes remain authenticated.
+- **Regression test added:** `apps/api/src/payments/payment.controller.spec.ts` asserts both webhook handlers are public to JWT but retain the provider-webhook policy, and that payment-intent creation is not public.
+- **Still required:** run the focused Jest test and add HTTP/E2E tests proving no JWT + valid provider signature succeeds, invalid/missing signature fails, and tenant ownership is derived from stored payment/refund records. This code change does not implement official provider signature formats.
 - **Do not:** make the whole controller public or accept tenant/company ID from callback query/body.
 
 ### SEC-02 — The system database role bypasses RLS; safety relies on application-level scoping
@@ -134,7 +136,14 @@ Before a workflow engine can execute business commands, close these prerequisite
 ## 6. Scope limitations
 
 - This is source-code inspection of the named branch and commit, not a live production database inspection.
-- No tests, migrations, CI workflows, or live provider callbacks were executed as part of this document.
+- Source inspection only; the new Jest regression test has not yet been executed in this environment. No live provider callback was sent.
 - No secret values or environment contents were inspected or reproduced.
 - No changes to application logic, schema, migration history, or production configuration were made.
 - Severity is an engineering prioritization, not a formal external penetration-test rating.
+
+
+## 7. Follow-up implementation — webhook JWT boundary
+
+After the initial audit, commit `0a59abbffecd95220c008d5993660a31bd4e35e7` adds `@Public()` to the two provider webhook handlers only. Commit `be08bb8a387ef95d6f91fce34b965ada7558cb69` adds a metadata regression test.
+
+This removes the known JWT-layer rejection without weakening provider signature requirements. It is a narrow code fix, **not** a declaration that payment webhooks are production-ready: official Stripe/MercadoPago signature verification and HTTP-level tests remain open. The test has been committed but was not executed during this inspection.
