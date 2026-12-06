@@ -1,3 +1,4 @@
+import { REMEMBER_ME_MAX_AGE } from '../constants/auth';
 import { createCookieSessionStorage, redirect } from '@remix-run/node';
 import { getApiBaseUrl } from './api.server';
 
@@ -125,8 +126,6 @@ export async function loginWithNestJS(
 export const isMfaStep = (value: ApiSession | MfaStep): value is MfaStep => 'mfa' in value;
 
 /** "Recordarme": a persistent cookie; unchecked, the session ends with the browser. */
-export const REMEMBER_ME_MAX_AGE = 60 * 60 * 24 * 30;
-
 /** Writes an API session into the web session cookie. */
 export async function commitApiSession(request: Request, api: ApiSession, remember: boolean) {
   const session = await getSession(request.headers.get('Cookie'));

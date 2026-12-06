@@ -1,3 +1,4 @@
+import { platformRequest } from '~/services/platform.server';
 import {
   json,
   type ActionFunctionArgs,
@@ -12,7 +13,7 @@ import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
 import { KpiCards } from '~/components/panel/PageParts';
-import { numberText, platformRequest } from '~/utils/platform';
+import { numberText } from '~/utils/platform';
 import panelStyles from '../styles/panel.css?url';
 import {
   DESIGN_VIEWS,

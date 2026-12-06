@@ -102,4 +102,9 @@ The source-tree audit records 118 route modules and identifies the root document
 - Validation matrix and PR evidence template: documented.
 - Rollback and delivery constraints: documented.
 - ADR for target and rejected alternatives: documented.
-- Runtime migration: **not started**. The next engineering session is implementation-only, beginning with Classic Remix → Remix Vite on Remix v2 (Stage A). Do not reopen documentation unless new source evidence invalidates a decision or an actual implementation blocker requires an ADR amendment.
+- Runtime migration: Stage A (Classic Remix → Remix Vite on Remix v2) is implemented in the current local candidate and has passed local quality/build/HTTP smoke checks. Commit, PR CI and Docker verification are pending. The next implementation stage is Stage B (Remix v2 future flags); do not restart Stage A analysis unless new evidence exposes a regression.
+
+
+## Candidate runtime status — migration branch
+
+The values above describe the historical Classic Remix baseline. The current Stage A candidate on `migration/react19-rr8-spike` now uses Remix 2.17.5 with Vite 6.4.6. React 18.3.1 and React Router 6.30.4 are intentionally unchanged. The target remains React Router 8 + React 19.2.7+. See the execution plan and validation matrix for local evidence and pending gates.

@@ -4,7 +4,7 @@
 
 Upgrade the Wapsell web application from the Classic Remix runtime (Remix 2.17.5, React 18.3.1, React Router 6.30.4) to React 19 and React Router 8 Framework Mode, using the supported incremental migration path.
 
-This plan is the implementation contract for the migration branch. It is not evidence that the migration has been performed. The runtime remains unchanged until implementation commits land and pass the gates in `UPGRADE-VALIDATION-MATRIX.md`.
+This plan is the implementation contract for the migration branch. Stage-specific implementation state and evidence are recorded in section 8 and `UPGRADE-VALIDATION-MATRIX.md`; a local pass is not equivalent to CI, Docker or production verification.
 
 ### Final target
 
@@ -48,15 +48,15 @@ Each stage is a separately reviewable change. Do not combine multiple major fram
 ### Stage A — Classic Remix to Remix Vite (Remix v2 only)
 
 1. Select a mutually compatible Remix v2 package set from the current official Remix v2 release line.
-2. Add the Remix Vite plugin and a Vite 7-compatible configuration.
+2. Add the Remix Vite plugin and a Vite 6.4.x configuration. Remix 2.17.5 declares Vite peer support for `^5.1.0 || ^6.0.0`; Vite 7 is reserved for the React Router v8 target stage.
 3. Move supported compiler options from `remix.config.ts` into `vite.config.ts`; confirm ignored route behavior and server module format explicitly.
 4. Add/verify Remix Vite client and server entry modules using the existing document and SSR behavior. Do not invent entry code before checking current conventions and official defaults.
 5. Update scripts from Classic compiler commands to the Remix Vite commands.
-6. Update the Docker build and production server invocation to the Vite build output. Preserve Node 22.22, non-root runtime, port 3000 and `/api/health` health check.
+6. Update the Docker build and production server invocation to `build/server/index.js` and the Vite `build/client` output. Preserve Node 22.22, non-root runtime, port 3000 and `/api/health` health check. Keep the Vite dev server on port 3000 to preserve the existing Playwright base URL.
 7. Regenerate the lockfile with npm; never hand-edit lockfile dependency graphs.
 8. Keep React 18 and existing Remix v2 APIs in this stage.
 
-**Exit criteria:** clean install, Vite dev server, production build, typecheck, lint, unit tests, critical E2E, Docker build, container health check. No route/API/PWA regression.
+**Exit criteria:** clean install, Vite dev server on port 3000, production build, typecheck, lint, unit tests, critical E2E, Docker build, container health check. No route/API/PWA regression.
 
 ### Stage B — Remix v2 future flags
 
@@ -162,6 +162,20 @@ The migration is complete only when all are true:
 9. CI is green for the exact PR head SHA.
 10. Final diff and PR are reviewed; no production deploy is implied.
 
-## 8. First implementation action for the next engineering session
+## 8. Current implementation status and next engineering action
 
-Start with Stage A only: re-check branch head and main divergence, inspect the exact route/entry/config files, confirm package compatibility against official docs and npm metadata, then implement Classic Remix → Remix Vite while staying on Remix v2. Do not spend that session rewriting this plan, re-baselining unchanged facts, upgrading React, or jumping to React Router v8.
+### Stage A — implemented in the migration branch; awaiting CI and Docker verification
+
+- `vite.config.ts` configures the Remix Vite plugin, preserves `ignoredRouteFiles` and ESM server output, maps the `~` alias, and pins the dev server to port 3000.
+- Scripts use `remix vite:dev` / `remix vite:build`; production start uses `build/server/index.js`.
+- Vite is `^6.4.6`, compatible with Remix 2.17.5. The lockfile was regenerated with npm.
+- `remix.config.ts` was removed after moving its supported settings.
+- Dockerfile now starts the Vite server build output; Docker validation remains pending because Docker is unavailable in the execution environment.
+- Server-only imports were separated from client-shared modules in password/auth constants and platform request helpers.
+- React remains 18.3.1, Remix remains 2.17.5 and React Router remains 6.30.4. No future flags have been enabled in this stage.
+
+Local evidence: clean `npm ci`, typecheck, lint, 81 Vitest files / 574 tests, Vite production build, dev `/api/health` and login route HTTP 200, production SSR homepage and `/api/health` HTTP 200, both PWA manifest paths HTTP 200. Docker, Playwright E2E and GitHub CI remain pending.
+
+### Next step — Stage B
+
+Audit and enable Remix v2 future flags individually, starting with `v3_fetcherPersist`, `v3_relativeSplatPath`, `v3_throwAbortReason`, `v3_lazyRouteDiscovery`, and only after response-contract review `v3_singleFetch`. The final target remains React Router 8 + React 19.

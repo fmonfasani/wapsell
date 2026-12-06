@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { REMEMBER_ME_MAX_AGE, action } from '../app/routes/$lang.auth.login';
+import { action } from '../app/routes/$lang.auth.login';
+import { REMEMBER_ME_MAX_AGE } from '../app/constants/auth';
 
 // Figma "Ingresar a Wapsell" (145:13208) wired to POST /auth/login.
 describe('Login route action', () => {

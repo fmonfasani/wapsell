@@ -1,8 +1,9 @@
+import { platformRequest } from '~/services/platform.server';
 import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Form, Link, useLoaderData, useParams } from '@remix-run/react';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
-import { activityLabel, numberText, platformRequest, type BusinessList } from '~/utils/platform';
+import { activityLabel, numberText, type BusinessList } from '~/utils/platform';
 import { formatMoney } from '~/utils/format';
 
 export const meta: MetaFunction = () => [{ title: 'Negocios · Plataforma · Wapsell' }];

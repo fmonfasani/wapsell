@@ -72,4 +72,4 @@ Revisit this ADR only if official React Router migration requirements materially
 
 ## Implementation status
 
-No runtime migration is included in this ADR commit. Current application remains Remix 2.17.5 / React 18.3.1 / React Router 6.30.4 on the Classic compiler until Stage A implementation is merged.
+Stage A has been implemented on the migration branch: Remix 2.17.5 now uses its Vite compiler with Vite 6.4.6; React remains 18.3.1 and React Router remains 6.30.4. The candidate has passed local typecheck, lint, unit tests, Vite production build and HTTP smoke checks. Docker and GitHub CI evidence remain pending. The final target remains React Router 8 + React 19.2.7+.

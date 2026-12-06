@@ -28,8 +28,6 @@ function buyerDestination(redirectTo: string | null) {
 
 export const meta: MetaFunction = () => [{ title: 'Ingresar · Wapsell' }];
 
-export { REMEMBER_ME_MAX_AGE } from '~/services/auth.server';
-
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getSession(request.headers.get('Cookie'));
   if (session.get('jwt')) {

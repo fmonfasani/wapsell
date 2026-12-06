@@ -50,11 +50,12 @@ The route-family suite should sample each group and then expand to every route w
 
 ### Stage A — Remix Vite on Remix v2
 
+- Use Vite 6.4.x with Remix 2.17.5; do not use Vite 7 until the React Router v8 target stage because Remix 2.17.5 peer dependencies allow Vite 5/6 only.
 - Confirm Vite config resolves the same route directory and route IDs.
 - Confirm dev server and production build both use Vite.
 - Confirm server and client entry behavior, SSR document rendering and hydration.
 - Confirm `?url` CSS imports and public asset paths.
-- Confirm Docker copies the actual generated client/server build output.
+- Confirm Docker copies the actual generated `build/client` and `build/server` output; production server entry is `build/server/index.js`.
 - Confirm the runtime server starts with the new server build output and health endpoint responds.
 - React stays 18.3.1; no React Router major upgrade.
 
@@ -115,3 +116,22 @@ Copy into the PR description and complete:
 ## 5. Baseline interpretation
 
 Existing successful CI runs on the pre-migration baseline prove only that the inspected baseline passed those workflows at that commit. They do not prove any migration stage. Every gate must be rerun against the exact candidate commit. If a workflow does not execute for the PR, record it as not run and resolve the workflow trigger/required-check configuration before treating the PR as merge-ready.
+
+
+## 6. Candidate evidence — Stage A (local execution)
+
+| Check | Candidate result |
+|---|---|
+| Clean `npm ci` | Passed |
+| Typecheck | Passed |
+| ESLint | Passed |
+| Vitest | 81 files / 574 tests passed |
+| Vite production build | Passed; client and SSR bundles generated |
+| Vite dev smoke | `/api/health` and `/es/auth/login` returned HTTP 200 on port 3000 |
+| Production SSR smoke | Homepage and `/api/health` returned HTTP 200 with ephemeral test environment configuration |
+| PWA static assets | Business and customer manifest paths returned HTTP 200 |
+| Docker build/container | Not run: Docker/Podman unavailable |
+| Playwright E2E | Not run; current flows require backend/test credentials |
+| GitHub Actions | Not run yet for candidate SHA |
+
+This is local candidate evidence only, not a substitute for PR CI, Docker runtime validation or end-to-end integration testing.

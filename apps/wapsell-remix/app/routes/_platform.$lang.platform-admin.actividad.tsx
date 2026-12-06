@@ -1,16 +1,9 @@
+import { platformRequest } from '~/services/platform.server';
 import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Link, useLoaderData } from '@remix-run/react';
 import { requireAuth } from '~/services/auth.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
-import {
-  monthBarHeights,
-  monthChange,
-  monthLabel,
-  numberText,
-  platformRequest,
-  tooltipSide,
-  type ActivityMonth,
-} from '~/utils/platform';
+import { monthBarHeights, monthChange, monthLabel, numberText, tooltipSide, type ActivityMonth } from '~/utils/platform';
 import { formatMoney } from '~/utils/format';
 
 export const meta: MetaFunction = () => [{ title: 'Actividad · Plataforma · Wapsell' }];
