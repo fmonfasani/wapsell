@@ -1,19 +1,19 @@
 # Wapsell web (Remix) — served at https://app.wapsell.com.
 # Build context: apps/wapsell-remix (the app is not part of the npm workspace).
 
-FROM node:22-alpine AS builder
+FROM node:22.22-alpine AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund --ignore-scripts
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine AS deps
+FROM node:22.22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund --ignore-scripts
 
-FROM node:22-alpine AS runner
+FROM node:22.22-alpine AS runner
 ENV NODE_ENV=production \
     PORT=3000
 WORKDIR /app
