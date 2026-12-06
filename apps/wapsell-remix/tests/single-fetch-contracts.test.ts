@@ -6,6 +6,7 @@ import { loader as pushSettingsLoader } from '../app/routes/_business.panel.mens
 import { loader as unreadLoader } from '../app/routes/_business.panel.mensajes_.no-leidos';
 import { loader as explorerSuggestionsLoader } from '../app/routes/_customer.explorar_.sugerencias';
 import { loader as customerPushSettingsLoader } from '../app/routes/_customer.tienda_.$slug_.chat_.avisos';
+import { loader as streamLoader } from '../app/routes/api.stream';
 import {
   loader as deliveryQuoteLoader,
   shouldRevalidate as deliveryQuoteShouldRevalidate,
@@ -103,6 +104,24 @@ describe('Single Fetch response contracts', () => {
     );
 
     expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('preserves the external SSE resource response under Single Fetch', async () => {
+    const abort = new AbortController();
+    const response = (await (streamLoader as Loader)({
+      request: new Request('http://app.test/api/stream', { signal: abort.signal }),
+      params: {},
+      context: {},
+    })) as Response;
+
+    expect(response.headers.get('Content-Type')).toBe('text/event-stream');
+    expect(response.headers.get('Cache-Control')).toBe('no-cache');
+    const reader = response.body?.getReader();
+    const first = await reader?.read();
+    expect(first?.done).toBe(false);
+    expect(String(first?.value)).toContain('"type":"connected"');
+    abort.abort();
+    await reader?.cancel().catch(() => undefined);
   });
 
   it('keeps cart sync and delivery quote revalidation opt-outs explicit', () => {
