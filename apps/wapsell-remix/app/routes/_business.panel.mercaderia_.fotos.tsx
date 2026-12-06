@@ -1,4 +1,5 @@
 import { parseFormData } from '@remix-run/form-data-parser';
+import { data } from 'react-router';
 import {
   redirect,
 
@@ -11,7 +12,7 @@ import { MAX_PHOTOS, PHOTO_UPLOAD_MAX_BYTES } from '~/utils/catalog';
 /**
  * OR-B4-046 rule 12 — the photos of a product, from the Mercadería editor: upload (the browser
  * shrinks them first), make one the main photo, or remove one. The page's script sends
- * `respuesta=json` and gets JSON; a form (with or without JavaScript) comes back to the product.
+ * `respuesta=data` and gets JSON; a form (with or without JavaScript) comes back to the product.
  */
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
@@ -24,7 +25,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const productId = String(form?.get('productoId') ?? '');
   const back = `/panel/mercaderia?p=${encodeURIComponent(productId)}`;
   const answer = (ok: boolean, message: string, status = ok ? 200 : 400) =>
-    wantsJson ? json({ ok, message }, { status }) : redirect(ok ? `${back}&fotos=ok` : `${back}&fotos=${encodeURIComponent(message)}`);
+    wantsJson ? data({ ok, message }, { status }) : redirect(ok ? `${back}&fotos=ok` : `${back}&fotos=${encodeURIComponent(message)}`);
 
   if (!form) return answer(false, 'Cada foto puede pesar hasta 10 MB.', 413);
   if (!productId) return answer(false, 'Falta el producto.');
