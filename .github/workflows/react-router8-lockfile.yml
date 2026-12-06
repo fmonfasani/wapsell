@@ -34,8 +34,10 @@ jobs:
           cache: npm
           cache-dependency-path: apps/wapsell-remix/package-lock.json
 
-      - name: Regenerate lockfile from package.json
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Regenerate a clean lockfile from package.json
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
       - name: Commit lockfile when dependency graph changes
         shell: bash
