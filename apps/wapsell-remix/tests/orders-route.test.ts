@@ -1,4 +1,4 @@
-import { runRoute } from "./helpers/route";
+import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { action as orderAction, loader as orderLoader } from '../app/routes/_business.panel.pedidos_.$id';
@@ -31,11 +31,11 @@ describe('orders routes', () => {
       { id: 'o-2', estado: 'ENTREGADO', total: '50', createdAt: recent, canalOrigen: 'messaging' },
     ];
     vi.mocked(fetch).mockResolvedValueOnce(ok(orders));
-    const response = (await runRoute(ordersLoader, {
+    const response = toResponse(await runRoute(ordersLoader, {
       request: await authedRequest('http://app.test/panel/pedidos?estado=RECIBIDO'),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     const body = await response.json();
     expect(body.page.rows.map((o: { id: string }) => o.id)).toEqual(['o-1']);
     expect(body.kpis).toMatchObject({ today: 2, toConfirm: 1, soldToday: 150 });
