@@ -79,7 +79,17 @@ For each flag, record a separate PR/commit and compare behavior before/after:
 
 ### Stage D — v7 v8-compatibility flags
 
-Enable individually and test middleware ordering, route module splitting, Vite environment boundaries, pass-through request behavior and trailing slash data requests. Audit v8 breaking API changes before any source edit.
+| Flag | Focused evidence | Result |
+|---|---|---|
+| `v8_middleware` | Typecheck, lint, 23 auth/MFA/vendor-route tests; no route middleware exports or runtime references to `app/middleware.ts` | Pass; no middleware activation |
+| `v8_splitRouteModules` | Production build with flag alone | Pass |
+| `v8_viteEnvironmentApi` | Production build with flag alone; Vite Environment API confirmed in log | Pass |
+| `v8_passThroughRequests` | Four legacy redirects use normalized `url.search`; transport parameters excluded; typecheck/lint and 9 focused tests | Pass |
+| `v8_trailingSlashAwareDataRequests` | Chromium test for `/registro/_.data`, HTTP 200 and Single Fetch content type; 3/3 Single Fetch E2E | Pass |
+
+**Combined:** all five flags enabled on v7 bridge commit `ce18e49a7c02c09d235ce08ea5faf834908be84c`; typecheck, lint, 85 Vitest files / 588 tests, production build and 5/5 focused Chromium E2E passed.
+
+**Disposition:** all applicable compatibility behaviors validated. Middleware is not currently used by route modules; `app/middleware.ts` is unreferenced and will not be wired as part of this upgrade. PR #25 carries the pass-through URL correction and regression tests to the v8 target.
 
 ### Stage E — React Router v8 / React 19
 
