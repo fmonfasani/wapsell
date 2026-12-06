@@ -1,0 +1,221 @@
+name: One-time React Router v7 API compatibility migration
+
+on:
+  push:
+    branches:
+      - migration/remix-to-react-router-v7-framework-20261206
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rr7-v7-api-compat-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: migration/remix-to-react-router-v7-framework-20261206
+          fetch-depth: 0
+
+      - name: Set up Node 22.22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+
+      - name: Create v7 runtime API codemod
+        shell: bash
+        run: |
+          cat > /tmp/rr7-v7-api.cjs <<'JS'
+          module.exports = function(file, api) {
+            const j = api.jscodeshift;
+            const root = j(file.source);
+            let needsParser = false;
+            let renameJsonCalls = false;
+            root.find(j.ImportDeclaration).forEach(path => {
+              if (path.node.source.value !== 'react-router') return;
+              const specs = path.node.specifiers || [];
+              const hasData = specs.some(spec => spec.type === 'ImportSpecifier' && spec.imported.name === 'data' && (spec.local?.name || 'data') === 'data');
+              const kept = [];
+              for (const spec of specs) {
+                if (spec.type !== 'ImportSpecifier') { kept.push(spec); continue; }
+                const name = spec.imported.name;
+                if (name === 'json') {
+                  const localName = spec.local?.name || 'json';
+                  if (localName === 'json') {
+                    renameJsonCalls = true;
+                    if (!hasData) { spec.imported.name = 'data'; spec.local = j.identifier('data'); kept.push(spec); }
+                  } else {
+                    spec.imported.name = 'data';
+                    kept.push(spec);
+                  }
+                  continue;
+                }
+                if (name === 'unstable_createMemoryUploadHandler' || name === 'unstable_parseMultipartFormData') {
+                  needsParser = true;
+                  continue;
+                }
+                kept.push(spec);
+              }
+              path.node.specifiers = kept;
+              if (kept.length === 0) path.prune();
+            });
+            if (renameJsonCalls) {
+              root.find(j.CallExpression, { callee: { type: 'Identifier', name: 'json' } }).forEach(path => { path.node.callee.name = 'data'; });
+            }
+            root.find(j.CallExpression, { callee: { type: 'Identifier', name: 'unstable_parseMultipartFormData' } }).forEach(path => {
+              const handler = path.node.arguments[1];
+              const options = handler && handler.arguments && handler.arguments[0];
+              const part = options && options.properties && options.properties.find(property => property.key && (property.key.name || property.key.value) === 'maxPartSize');
+              if (!part) throw new Error('Cannot determine upload maxPartSize in ' + file.path);
+              const size = part.value;
+              const sizeCopy = JSON.parse(JSON.stringify(size));
+              const parserOptions = j.objectExpression([
+                j.property('init', j.identifier('maxFileSize'), size),
+                j.property('init', j.identifier('maxFiles'), j.literal(1)),
+                j.property('init', j.identifier('maxTotalSize'), j.binaryExpression('+', sizeCopy, j.binaryExpression('*', j.literal(512), j.literal(1024))))
+              ]);
+              path.node.callee.name = 'parseFormData';
+              path.node.arguments = [path.node.arguments[0], parserOptions];
+              needsParser = true;
+            });
+            if (needsParser && root.find(j.ImportDeclaration, { source: { value: '@remix-run/form-data-parser' } }).size() === 0) {
+              root.get().node.program.body.unshift(j.importDeclaration([j.importSpecifier(j.identifier('parseFormData'))], j.literal('@remix-run/form-data-parser')));
+            }
+            return root.toSource();
+          };
+          JS
+
+          cat > /tmp/rr7-test-routes.cjs <<'JS'
+          module.exports = function(file, api) {
+            const j = api.jscodeshift;
+            const root = j(file.source);
+            const routeHandlers = new Set();
+            root.find(j.ImportDeclaration).forEach(path => {
+              const source = String(path.node.source.value);
+              if (!source.includes('/app/routes/')) return;
+              for (const spec of path.node.specifiers || []) {
+                if (spec.type === 'ImportSpecifier' && ['action', 'loader'].includes(spec.imported.name)) {
+                  routeHandlers.add(spec.local?.name || spec.imported.name);
+                }
+              }
+            });
+            let changed = false;
+            root.find(j.CallExpression).forEach(path => {
+              const callee = path.node.callee;
+              if (callee.type !== 'Identifier' || !routeHandlers.has(callee.name)) return;
+              const original = j.identifier(callee.name);
+              path.node.callee = j.identifier('runRoute');
+              path.node.arguments = [original, ...path.node.arguments];
+              changed = true;
+            });
+            if (changed) {
+              const helperImport = root.find(j.ImportDeclaration).filter(path => String(path.node.source.value).endsWith('helpers/route')).paths()[0];
+              if (helperImport) {
+                const hasRunRoute = (helperImport.node.specifiers || []).some(spec => spec.type === 'ImportSpecifier' && spec.imported.name === 'runRoute');
+                if (!hasRunRoute) helperImport.node.specifiers.push(j.importSpecifier(j.identifier('runRoute')));
+              } else {
+                const normalized = file.path.replace(/\\\\/g, '/');
+                const testPath = normalized.split('/tests/')[1] || normalized;
+                const depth = Math.max(0, testPath.split('/').length - 1);
+                const helperPath = depth === 0 ? './helpers/route' : '../'.repeat(depth) + 'helpers/route';
+                root.get().node.program.body.unshift(j.importDeclaration([j.importSpecifier(j.identifier('runRoute'))], j.literal(helperPath)));
+              }
+            }
+            return root.toSource();
+          };
+          JS
+
+      - name: Migrate removed json and upload APIs
+        run: npx --yes jscodeshift@0.15.1 --run-in-band --extensions=js,jsx,ts,tsx --parser=tsx -t /tmp/rr7-v7-api.cjs apps/wapsell-remix/app
+
+      - name: Add streaming multipart parser
+        working-directory: apps/wapsell-remix
+        run: npm install --save @remix-run/form-data-parser@^1.1.3 --no-audit --no-fund
+
+      - name: Add test compatibility adapter for direct route calls
+        shell: bash
+        run: |
+          cat > apps/wapsell-remix/tests/helpers/route.ts <<'EOF'
+          import { vi } from 'vitest';
+          import { commitSession, getSession } from '../../app/services/auth.server';
+
+          export const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+
+          export async function sessionCookie() {
+            const session = await getSession();
+            session.set('jwt', 'jwt-token');
+            return (await commitSession(session)).split(';')[0];
+          }
+
+          export function formBody(pairs: Array<[string, string]>) {
+            const body = new URLSearchParams();
+            for (const [key, value] of pairs) body.append(key, value);
+            return body;
+          }
+
+          type Handler = (args: any) => any;
+
+          export async function runRoute(handler: Handler, args: { request: Request; params: Record<string, string>; context: Record<string, never> }): Promise<any> {
+            const url = new URL(args.request.url);
+            const value = await handler({ ...args, url, pattern: url.pathname });
+            if (value && typeof value === 'object' && (value as any).type === 'DataWithResponseInit' && 'data' in value) {
+              const wrapped = value as { data: unknown; init: ResponseInit | null };
+              const init = wrapped.init ?? undefined;
+              const status = init?.status ?? 200;
+              if (status === 204 || status === 205 || status === 304) return new Response(null, init);
+              return Response.json(wrapped.data, init);
+            }
+            return value;
+          }
+
+          export async function postTo(handler: Handler, path: string, pairs: Array<[string, string]>) {
+            const request = new Request(`http://app.test/panel/${path}`, {
+              method: 'POST',
+              body: formBody(pairs),
+              headers: { Cookie: await sessionCookie() },
+            });
+            return runRoute(handler, { request, params: { lang: 'es' }, context: {} }) as Promise<Response>;
+          }
+
+          export function stubApi(role = 'OWNER') {
+            process.env.API_BASE_URL = 'http://api.test';
+            const api = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>();
+            vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+              String(input).endsWith('/auth/me') ? ok({ id: 'u-1', rol: role }) : api(String(input), init),
+            ));
+            return api;
+          }
+          EOF
+
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('apps/wapsell-remix/tests/store-route.test.ts')
+          s = p.read_text()
+          s = s.replace("type Handler = (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => unknown;", "type Handler = (args: any) => unknown;")
+          s = s.replace("handler({\n      request:", "runRoute(handler, {\n      request:")
+          p.write_text(s)
+          p = Path('apps/wapsell-remix/app/hooks/useUnreadAlerts.ts')
+          s = p.read_text().replace('useEffect(() => refresh(), [refresh, location.key]);', 'useEffect(() => { void refresh(); }, [refresh, location.key]);')
+          p.write_text(s)
+          PY
+
+      - name: Adapt direct route calls in tests
+        run: npx --yes jscodeshift@0.15.1 --run-in-band --extensions=js,jsx,ts,tsx --parser=tsx -t /tmp/rr7-test-routes.cjs apps/wapsell-remix/tests
+
+      - name: Remove one-time runner and commit compatibility migration
+        shell: bash
+        run: |
+          git rm .github/workflows/rr7-v7-api-compat-once.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A apps/wapsell-remix
+          git diff --cached --check
+          git commit -m 'fix(remix): adapt routes and tests to React Router v7 APIs'
+          git push origin migration/remix-to-react-router-v7-framework-20261206
