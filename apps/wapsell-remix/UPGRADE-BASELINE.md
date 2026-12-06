@@ -22,8 +22,19 @@ Establish a reproducible CI baseline on this migration branch before changing th
 5. Capture CI baseline results before implementing runtime migration.
 6. Treat build, typecheck, lint, unit tests, and security audit as separate gates; do not infer one from another.
 
+## Verified G0 baseline (2026-12-06)
+
+GitHub Actions completed successfully for commit `0b97e3b6355ecd0937cbce9a10a85d78f4249f73`:
+
+- Frontend: locked dependency install, TypeScript typecheck, ESLint, Vitest unit tests, and production build — all passed.
+- API: locked workspace dependency install, Prisma Client generation, TypeScript typecheck, production build, and read-only ESLint — all passed.
+- B4 backend verification: all six enforce/shadow shards and both aggregate API verification jobs — passed.
+- Remix migration quality workflow and PR quality gates — passed.
+
+This establishes that the current Remix 2 / React 18 baseline is green under CI. It does not validate the React 19 / React Router 8 target because no runtime migration has been applied yet.
+
 ## Next gates
 
-- G0: run the existing F0 baseline and Remix migration-quality workflows on this branch; classify failures from their logs.
-- G1: stabilize the current frontend baseline without changing external contracts.
-- F1.5: only then migrate Remix v2 route modules and runtime to React Router 8 Framework Mode with React 19 and Vite 7+, validating SSR, sessions, redirects, forms, fetchers, revalidation, error boundaries, PWA behavior, and SSE.
+- G1: preserve this green baseline while preparing the framework migration; keep dependency/security work isolated from route behavior changes.
+- F1.5: migrate Remix v2 route modules and runtime to React Router 8 Framework Mode with React 19 and Vite 7+, validating SSR, sessions, redirects, forms, fetchers, revalidation, error boundaries, PWA behavior, and SSE.
+- Require a separate CI run on the migrated tree before declaring G1/F1.5 complete.
