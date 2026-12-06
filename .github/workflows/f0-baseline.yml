@@ -12,6 +12,7 @@ on:
       - "package-lock.json"
       - ".gitignore"
       - ".github/workflows/f0-baseline.yml"
+      - "docs/PLAN-REMIX2-TO-REACT-ROUTER8-v0.2.md"
   pull_request:
     branches:
       - "migration/**"
@@ -22,6 +23,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/f0-baseline.yml"
+      - "docs/PLAN-REMIX2-TO-REACT-ROUTER8-v0.2.md"
   workflow_dispatch:
 
 permissions:
