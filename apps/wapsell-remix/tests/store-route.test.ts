@@ -60,7 +60,7 @@ describe('store routes', () => {
       }),
       params: { slug: 'demo' },
       context: {},
-    }) as Promise<Response>;
+    }));
 
   it('asks a visitor to sign in before ordering, without calling the API', async () => {
     const response = await post(storeAction, '/tienda/demo', [['intent', 'order'], ['items', '[{"productoId":"p","cantidad":1}]']]);
