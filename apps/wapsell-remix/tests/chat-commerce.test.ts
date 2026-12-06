@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, sessionCookie, stubApi, runRoute } from './helpers/route';
+import { formBody, ok, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as messagesAction } from '../app/routes/_business.panel.mensajes';
 import { action as chatAction } from '../app/routes/_customer.tienda_.$slug_.chat';
 import { signInCookie } from '../app/services/customer-session.server';
@@ -28,11 +28,11 @@ describe('Mensajes actions', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const post = async (pairs: Array<[string, string]>) =>
-    (await runRoute(messagesAction, {
+    toResponse(await runRoute(messagesAction, {
       request: new Request('http://app.test/panel/mensajes', { method: 'POST', body: formBody(pairs), headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
 
   it('shares a product with a new retry key', async () => {
     api.mockResolvedValueOnce(ok({}));
