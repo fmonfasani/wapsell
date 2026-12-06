@@ -189,7 +189,7 @@ All four approved, isolated future-flag changes are now merged:
 - `v3_throwAbortReason`, `v3_fetcherPersist` and `v3_relativeSplatPath` were merged in PRs #8, #11 and #12.
 - `v3_lazyRouteDiscovery` was merged in PR #13. Exact candidate SHA: `8c7cae718b0d9da03f4d5d4e858606850d69b8a7`; merge commit: `b89f292150d4e51163fb13ed9dd90520c8d93bcd`.
 - PR #13 passed all 27 exact-head checks, including Remix Quality, Jest, lint/typecheck, B3, B4 and SonarCloud. Sonar Quality Gate passed with 0 new issues and 0 security hotspots.
-- The post-merge B4 run on `main` is tracked separately; its result must be checked before claiming the merge commit has completed every post-merge workflow.
+- Post-merge B4 on `main` run #47604890640 passed: all six enforce/shadow shards and both aggregate API verification jobs succeeded.
 
 ### Current candidate — Single Fetch preparation
 
