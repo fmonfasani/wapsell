@@ -168,7 +168,7 @@ describe('returns routes', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const post = async (handler: typeof newAction | typeof detailAction, path: string, pairs: Array<[string, string]>, id?: string) =>
-    (await handler({
+    (await runRoute(handler, {
       request: new Request(`http://app.test/panel/${path}`, { method: 'POST', body: formBody(pairs), headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es', ...(id ? { id } : {}) },
       context: {},
