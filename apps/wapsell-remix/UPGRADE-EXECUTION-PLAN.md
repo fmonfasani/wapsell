@@ -234,3 +234,23 @@ Mandatory constraints:
 - AI-assisted BPMN-to-code generation is a later product stage. Generated code, contracts and migrations require tests, review and explicit approval before merge or deployment.
 
 This section records architectural integration and does not authorize database changes or expand the current framework PR's implementation scope.
+
+
+## Stage D — React Router v7 v8-compatibility verification (2026-12-06)
+
+**Bridge base:** `ce18e49a7c02c09d235ce08ea5faf834908be84c` (PR #20, React Router v7 Framework Mode). Validation was performed in an isolated worktree; the bridge was not merged or deployed again.
+
+**All five official v8 compatibility flags were enabled together** in `react-router.config.ts`: `v8_middleware`, `v8_splitRouteModules`, `v8_viteEnvironmentApi`, `v8_passThroughRequests`, and `v8_trailingSlashAwareDataRequests`.
+
+| Validation | Result |
+|---|---|
+| TypeScript typecheck | Passed |
+| ESLint | Passed |
+| Vitest | 85 files / 588 tests passed |
+| Vite production build (client + SSR) | Passed; Vite Environment API experimental mode reported as expected |
+| Chromium route discovery + Single Fetch | 5/5 passed, including a trailing-slash request to `/registro/_.data` returning HTTP 200 and `text/x-script` |
+| Pass-through redirect regression | 9 focused tests passed across four legacy redirect routes; application query parameters are preserved and router transport parameters are not propagated |
+| Middleware source audit | No `app/middleware.ts`, route `middleware`, or `clientMiddleware` exports exist; enabling the flag does not introduce middleware behavior or alter current route contracts |
+| Docker / production deployment | Not run for the isolated v7 compatibility worktree; no deployment performed |
+
+The Stage D follow-up is tracked in [PR #25](https://github.com/fmonfasani/wapsell/pull/25), branch `migration/rr8-stage-d-compat-validation`. It carries the normalized `url.search` redirect handling and regression coverage into the RR8 target branch. PR checks remain the final exact-head CI gate; this isolated local validation is not a substitute for those checks.
