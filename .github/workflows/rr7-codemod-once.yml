@@ -69,7 +69,7 @@ jobs:
 
       - name: Install migrated dependencies and generate lockfile
         working-directory: apps/wapsell-remix
-        run: npm install --no-audit --no-fund
+        run: rm -rf node_modules package-lock.json && npm install --no-audit --no-fund
 
       - name: Configure React Router Framework Mode and preserve flat routes
         working-directory: apps/wapsell-remix
