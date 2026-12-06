@@ -105,6 +105,19 @@ The source-tree audit records 118 route modules and identifies the root document
 - Runtime migration: Stage A (Classic Remix → Remix Vite on Remix v2) is implemented in the current local candidate and has passed local quality/build/HTTP smoke checks. Stage A runtime commit `b7c5d7b4f208f673cc85b6b634dc7711521778ae` and Docker CI gate commit `154cfa6e5bbab29723380c85123ed38e041c60a7` are on the migration branch; CI rerun is pending on the updated head. The next implementation stage is Stage B (Remix v2 future flags); do not restart Stage A analysis unless new evidence exposes a regression.
 
 
-## Candidate runtime status — migration branch
+## Verified G0 baseline (2026-12-06)
 
-The values above describe the historical Classic Remix baseline. The current Stage A candidate on `migration/react19-rr8-spike` now uses Remix 2.17.5 with Vite 6.4.6. React 18.3.1 and React Router 6.30.4 are intentionally unchanged. The target remains React Router 8 + React 19.2.7+. See the execution plan and validation matrix for local evidence and pending gates.
+GitHub Actions completed successfully for commit `0b97e3b6355ecd0937cbce9a10a85d78f4249f73`:
+
+- Frontend: locked dependency install, TypeScript typecheck, ESLint, Vitest unit tests, and production build — all passed.
+- API: locked workspace dependency install, Prisma Client generation, TypeScript typecheck, production build, and read-only ESLint — all passed.
+- B4 backend verification: all six enforce/shadow shards and both aggregate API verification jobs — passed.
+- Remix migration quality workflow and PR quality gates — passed.
+
+This establishes that the current Remix 2 / React 18 baseline is green under CI. It does not validate the React 19 / React Router 8 target because no runtime migration has been applied yet.
+
+## Next gates
+
+- G1: preserve this green baseline while preparing the framework migration; keep dependency/security work isolated from route behavior changes.
+- F1.5: migrate Remix v2 route modules and runtime to React Router 8 Framework Mode with React 19 and Vite 7+, validating SSR, sessions, redirects, forms, fetchers, revalidation, error boundaries, PWA behavior, and SSE.
+- Require a separate CI run on the migrated tree before declaring G1/F1.5 complete.
