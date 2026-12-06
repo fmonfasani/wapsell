@@ -1,15 +1,8 @@
 name: Deploy to Hetzner
 
 on:
-  # Production deployment starts only after B4 has completed successfully on main.
-  # The gate job also waits for B3 when the pushed files fall within its scope.
-  workflow_run:
-    workflows:
-      - B4 Verification Infrastructure
-    types: [completed]
-    branches: [main]
-  # Pull requests are validated by the dedicated CI workflows (B4, B3,
-  # lint/type-check, tests and Remix CI). This workflow is deployment-only.
+  # Production deployment is deliberately manual. B4/B3 validate code;
+  # they must never trigger a production deployment automatically.
   workflow_dispatch:
 
 # Start with no token permissions. Each job grants only what it requires.
