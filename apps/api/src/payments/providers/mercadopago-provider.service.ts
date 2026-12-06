@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { IPaymentProvider } from '../interfaces/payment-provider.interface';
 import * as crypto from 'node:crypto';
 
-// Constant-time comparison of two hex digests; false on any length mismatch.
-function digestsMatch(expected: string, received: string): boolean {
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(received, 'utf8');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+function secureHexMatch(expected: string, received: string): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(received)) return false;
+  const expectedBytes = Buffer.from(expected, 'hex');
+  const receivedBytes = Buffer.from(received, 'hex');
+  return expectedBytes.length === receivedBytes.length && crypto.timingSafeEqual(expectedBytes, receivedBytes);
 }
 
 /**
@@ -85,33 +85,29 @@ export class MercadoPagoProviderService implements IPaymentProvider {
   }
 
   /**
-   * Verify MercadoPago webhook signature
-   * Uses X-Signature header with timestamp and HMAC-SHA256
+   * Mercado Pago's documented manifest:
+   * id:<data.id>;request-id:<x-request-id>;ts:<ts>;
+   * data.id comes from the query string, not an untrusted body fallback.
    */
-  async verifyWebhookSignature(signature: string, payload: any) {
-    if (!this.webhookToken || !signature) {
-      return { valid: false };
+  async verifyWebhookSignature(
+    signature: string,
+    dataId: string | undefined,
+    requestId: string | undefined,
+  ) {
+    if (!this.webhookToken || !signature || !dataId || !requestId) {
+      return { valid: false, payload: null };
     }
-    try {
-      // MercadoPago format: "ts=<timestamp>,v1=<signature>" (simplified: the
-      // v1 value is an HMAC of the payload). A bare digest is also accepted.
-      const payloadString = typeof payload === 'string' ? payload : JSON.stringify(payload);
-      const computedSignature = crypto
-        .createHmac('sha256', this.webhookToken)
-        .update(payloadString)
-        .digest('hex');
 
-      const v1 = /(?:^|,)\s*v1=([^,]+)/.exec(signature)?.[1] ?? signature;
-      const isValid = digestsMatch(computedSignature, v1.trim());
-      return {
-        valid: isValid,
-        payload: isValid ? payload : null,
-      };
-    } catch (error) {
-      console.error('Webhook signature verification failed:', error);
-      return {
-        valid: false,
-      };
+    const parts = signature.split(',').map((part) => part.trim().split('=', 2));
+    const timestamp = parts.find(([key]) => key === 'ts')?.[1];
+    const receivedHash = parts.find(([key]) => key === 'v1')?.[1];
+    if (!timestamp || !/^\\d+$/.test(timestamp) || !receivedHash) {
+      return { valid: false, payload: null };
     }
+
+    const normalizedId = dataId.toLowerCase();
+    const manifest = `id:${normalizedId};request-id:${requestId};ts:${timestamp};`;
+    const expected = crypto.createHmac('sha256', this.webhookToken).update(manifest).digest('hex');
+    return { valid: secureHexMatch(expected, receivedHash), payload: null };
   }
 }
