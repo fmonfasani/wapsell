@@ -1,6 +1,6 @@
 import { platformRequest } from '~/services/platform.server';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useParams } from '@remix-run/react';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { MetricCard, PlatformShell } from '~/components/platform/PlatformShell';
 import { ROLE_NAMES, activityLabel, numberText, type BusinessDetail } from '~/utils/platform';
@@ -15,7 +15,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => [{ title: `${data
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const business = await platformRequest<BusinessDetail>(token, `/businesses/${encodeURIComponent(params.id ?? '')}`);
-  return json({ business, origin: new URL(request.url).origin });
+  return data({ business, origin: new URL(request.url).origin });
 }
 
 export default function PlatformBusiness() {

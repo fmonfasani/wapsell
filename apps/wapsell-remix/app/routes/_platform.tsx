@@ -1,6 +1,6 @@
 import { platformRequest } from '~/services/platform.server';
-import { Outlet, isRouteErrorResponse, useRouteError } from '@remix-run/react';
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { Outlet, isRouteErrorResponse, useRouteError } from 'react-router';
+import { data, type LoaderFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 
 
@@ -12,7 +12,7 @@ import { requireAuth } from '~/services/auth.server';
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   await platformRequest(token, '/overview');
-  return json({ authorized: true });
+  return data({ authorized: true });
 }
 
 export default function PlatformAdminLayout() {

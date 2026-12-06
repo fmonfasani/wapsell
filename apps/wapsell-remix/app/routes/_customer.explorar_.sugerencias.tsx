@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { data, type LoaderFunctionArgs } from 'react-router';
 import { fetchExplorerSuggestions } from '~/services/store.server';
 import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
@@ -12,10 +12,10 @@ export const headers = mergeRouteHeaders;
 export async function loader({ request }: LoaderFunctionArgs) {
   const q = (new URL(request.url).searchParams.get('q') ?? '').trim().slice(0, 100);
   const none = { q, productos: [], negocios: [], marcas: [] };
-  if (q.length < 2) return json(none);
+  if (q.length < 2) return data(none);
   try {
-    return json({ ...((await fetchExplorerSuggestions(q)) ?? none), q }, { headers: { 'Cache-Control': 'private, max-age=30' } });
+    return data({ ...((await fetchExplorerSuggestions(q)) ?? none), q }, { headers: { 'Cache-Control': 'private, max-age=30' } });
   } catch {
-    return json(none);
+    return data(none);
   }
 }

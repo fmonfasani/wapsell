@@ -1,5 +1,5 @@
 import { REMEMBER_ME_MAX_AGE } from '../constants/auth';
-import { createCookieSessionStorage, redirect } from '@remix-run/node';
+import { createCookieSessionStorage, redirect } from 'react-router';
 import { getApiBaseUrl } from './api.server';
 
 const SESSION_SECRET = process.env.SESSION_SECRET;

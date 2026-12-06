@@ -63,19 +63,17 @@ export const numberText = (n: number) => new Intl.NumberFormat('es-AR').format(n
 
 /** A store address from a name: «Otra Ronda Más» → «otra-ronda-mas». */
 export function slugFrom(name: string) {
-  return (
-    name
-      .normalize('NFD')
-      // Accents (combining marks U+0300–U+036F) go: «Más» → «Mas».
-      .replace(/\p{Diacritic}/gu, '')
-      .toLowerCase()
-      // Runs of other characters were already collapsed to one dash, so at most one per end.
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-/, '')
-      .replace(/-$/, '')
-      .slice(0, 40)
-      .replace(/-$/, '')
-  );
+  return (name
+    .normalize('NFD')
+    // Accents (combining marks U+0300–U+036F) go: «Más» → «Mas».
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    // Runs of other characters were already collapsed to one dash, so at most one per end.
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-/, '')
+    .replace(/-$/, '')
+    .slice(0, 40)
+    .replace(/-$/, ''));
 }
 
 /** OR-B4-039 — the new Business form, checked like the API does. */

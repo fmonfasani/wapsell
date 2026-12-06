@@ -1,13 +1,13 @@
-import type { LoaderFunctionArgs } from '@remix-run/node';
+import { runRoute, type RouteResponse } from "./helpers/route";
 import { describe, expect, it } from 'vitest';
 import { loader } from '../app/routes/$lang.dashboard.$';
 
-function redirectFrom(path: string, splat: string) {
-  return loader({
+async function redirectFrom(path: string, splat: string) {
+  return runRoute(loader, {
     request: new Request(`http://app.test${path}`),
     params: { '*': splat },
     context: {},
-  } as LoaderFunctionArgs);
+  }) as Promise<RouteResponse>;
 }
 
 describe('legacy localized dashboard splat redirect', () => {
@@ -30,8 +30,8 @@ describe('legacy localized dashboard splat redirect', () => {
       splat: 'ventas',
       location: '/panel/ventas?estado=pendiente&pagina=2',
     },
-  ])('$name', ({ path, splat, location }) => {
-    const response = redirectFrom(path, splat);
+  ])('$name', async ({ path, splat, location }) => {
+    const response = await redirectFrom(path, splat);
 
     expect(response.status).toBe(301);
     expect(response.headers.get('Location')).toBe(location);

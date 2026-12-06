@@ -1,6 +1,6 @@
 import { platformRequest } from '~/services/platform.server';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useLoaderData, useParams } from '@remix-run/react';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useLoaderData, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { activityLabel, numberText, type BusinessList } from '~/utils/platform';
@@ -16,7 +16,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
   const params = new URLSearchParams({ page: String(page), ...(search ? { search } : {}) });
   const list = await platformRequest<BusinessList>(token, `/businesses?${params}`);
-  return json({ list, search });
+  return data({ list, search });
 }
 
 export default function PlatformBusinesses() {

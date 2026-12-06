@@ -1,5 +1,19 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRouteLoaderData, useSearchParams } from '@remix-run/react';
+import {
+  data,
+  redirect,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+} from 'react-router';
+import {
+  Form,
+  Link,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useRouteLoaderData,
+  useSearchParams,
+} from 'react-router';
 import { ArrowLeft } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';
@@ -37,7 +51,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         )
       : null,
   ]);
-  return json({
+  return data({
     categories: hierarchy?.familias ?? [],
     brands: brandsOf(products ?? []),
     suppliers: suppliers ?? [],
@@ -53,7 +67,7 @@ type ActionData = { ok: boolean; message: string };
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   const parsed = bulkRuleFrom(new URLSearchParams([...form.entries()].map(([k, v]) => [k, String(v)])));
   if (!parsed?.ok) return fail(parsed?.message ?? 'Elegí la regla antes de aplicar.');
   const items = bulkItemsFrom(form);

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useLoaderData, useSubmit } from '@remix-run/react';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useLoaderData, useSubmit } from 'react-router';
 import { Heart, SlidersHorizontal, Store, X } from 'lucide-react';
 import { favoriteIds, getBuyer } from '~/services/buyer-session.server';
 import { fetchExplorerSearch } from '~/services/store.server';
@@ -27,7 +27,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const params = searchParamsOf(new URL(request.url));
   const buyer = await getBuyer(request);
   const [result, favs] = await Promise.all([fetchExplorerSearch(params).catch(() => null), favoriteIds(buyer)]);
-  return json(
+  return data(
     { result: result ?? { ...EMPTY_SEARCH, q: params.get('q') ?? '' }, failed: !result, params: params.toString(), buyer: buyer ? { nombre: buyer.nombre } : null, favs },
     { headers: { 'Cache-Control': 'private, max-age=30' } },
   );

@@ -1,13 +1,6 @@
-import type { LinksFunction } from "@remix-run/node";
+import type { LinksFunction } from "react-router";
 import { mergeRouteHeaders } from "./utils/route-headers.server";
-import {
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-  useLocation,
-} from "@remix-run/react";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from "react-router";
 import { useEffect } from "react";
 import styles from "./app.css?url";
 import wapsellStyles from "./styles/wapsell.css?url";

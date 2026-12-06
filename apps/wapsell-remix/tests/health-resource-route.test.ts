@@ -1,9 +1,10 @@
+import { runRoute } from "./helpers/route";
 import { describe, expect, it } from 'vitest';
 import { loader } from '../app/routes/api.health';
 
 describe('GET /api/health resource route', () => {
   it('returns an ordinary JSON HTTP response for external health probes', async () => {
-    const result = await loader({
+    const result = await runRoute(loader, {
       request: new Request('http://app.test/api/health'),
       params: {},
       context: {},
