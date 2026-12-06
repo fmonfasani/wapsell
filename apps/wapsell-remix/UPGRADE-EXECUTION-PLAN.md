@@ -190,7 +190,7 @@ The latest post-merge B4 Verification Infrastructure run on main, `47600192517`,
 - Static audit found file-based routing only, no custom route-manifest consumer, no route-config file, and no service-worker interception/caching of route manifests or HTML.
 - Added `LAZY-ROUTE-DISCOVERY-AUDIT.md` and a focused Playwright spec that verifies client navigation from login to the recovery route, navigation back, direct deep-link SSR and reload.
 - The Remix migration quality workflow now installs Chromium and runs that focused spec with an ephemeral session secret and a dummy API base URL before Docker validation.
-- Exact-head CI passed on `a9a629cfe83c9fc069df43f9936b65857f47c3c3`: Remix migration quality, focused Chromium route-discovery E2E, Docker image/container smoke, F0 baseline, Jest, lint/typecheck, B3 tenant isolation and B4 verification. Follow-up workflow-only hardening commits `9c0588f` and `7548229` make the Sonar diagnostic gracefully skip authenticated lookups when `SONAR_TOKEN` is absent and invoke the lockfile-installed Playwright CLI directly; their exact-head checks are running.
+- Exact-head CI passed on `ec8c0ed8512c3000217ea5355a4a5c0a594f4e9e`: Remix migration quality, focused Chromium route-discovery E2E, Docker image/container smoke, F0 baseline, Jest, lint/typecheck, B3 tenant isolation and B4 verification. Follow-up workflow-only hardening commits `9c0588f` and `7548229` make the Sonar diagnostic gracefully skip authenticated lookups when `SONAR_TOKEN` is absent and invoke the lockfile-installed Playwright CLI directly; their exact-head checks are running.
 
 ### Remaining Stage B work
 
