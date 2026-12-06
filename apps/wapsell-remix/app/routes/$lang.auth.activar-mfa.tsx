@@ -88,10 +88,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const headers = new Headers();
     headers.append(
       'Set-Cookie',
-      await commitApiSession(request, sessionFrom(data), session.get('mfaRemember') === true),
+      await commitApiSession(request, sessionFrom(enrolResult), session.get('mfaRemember') === true),
     );
     if (typeof enrolResult.dispositivo === 'string') {
-      headers.append('Set-Cookie', await deviceCookie.serialize(data.dispositivo));
+      headers.append('Set-Cookie', await deviceCookie.serialize(enrolResult.dispositivo));
     }
     return data(
       {
