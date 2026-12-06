@@ -10,20 +10,14 @@ test.describe('Single Fetch', () => {
       return request.method() === 'GET' && url.pathname.endsWith('.data');
     });
 
-    // Use a real same-origin anchor so Remix's document click handler performs a client navigation.
-    await page.evaluate(() => {
-      const link = document.createElement('a');
-      link.href = '/es/auth/activar?token=single-fetch-probe';
-      link.textContent = 'Abrir activación de prueba';
-      link.id = 'single-fetch-probe';
-      document.body.append(link);
-    });
-    await page.getByRole('link', { name: 'Abrir activación de prueba' }).click();
+    // This is the real React Router Link rendered by LoginForm, not a document navigation.
+    await page.getByRole('link', { name: 'Registrate' }).click();
 
     const dataRequest = await dataRequestPromise;
-    expect(new URL(dataRequest.url()).pathname).toMatch(/\/es\/auth\/activar\.data$/);
+    expect(new URL(dataRequest.url()).pathname).toBe('/registro.data');
 
-    await expect(page).toHaveURL(/\/es\/auth\/activar\?token=single-fetch-probe$/);
-    await expect(page.locator('input[name="token"]')).toHaveValue('single-fetch-probe');
+    await expect(page).toHaveURL(/\/registro$/);
+    await expect(page.getByRole('heading', { name: /Comprá en tu negocio más cercano/i })).toBeVisible();
+    await expect(page.locator('input[name="nombre"]')).toBeVisible();
   });
 });
