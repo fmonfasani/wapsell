@@ -158,7 +158,7 @@ Existing successful CI runs on the pre-migration baseline prove only that the in
 | Check | Candidate result |
 |---|---|
 | Route inventory | 118 route modules reviewed |
-| `json()` usage | 54 route modules import the Remix `json` helper after PR #16 health-resource and PR #17 platform-adoption conversions; remaining wrappers stay until route-by-route review |
+| `json()` usage | 53 route modules import the Remix `json` helper after PR #16 health-resource, PR #17 platform-adoption and PR #18 platform-activity conversions; remaining wrappers stay until route-by-route review |
 | `defer()` usage | None found in route modules |
 | `clientLoader` | None found |
 | Route-level `headers` exports | None found; response-header merging needs explicit review before v7 |
@@ -167,7 +167,8 @@ Existing successful CI runs on the pre-migration baseline prove only that the in
 | Browser regression | Added focused Chromium test for client-side `.data` navigation and loader data |
 | Container smoke | Extended to validate `/api/health` JSON payload |
 | PR #16 exact-head CI | Passed on `7d25719b39f68b0d8887e4afc91de67fb4f48ea0`; typecheck, lint, unit tests, production build, API checks, B3/B4 and Sonar passed; merged as `3318045d5387b7b5056bb6f7f5ff43a0c8463828` |
-| PR #17 exact-head CI | Pending; do not count as passed until every required check completes on the candidate SHA |
+| PR #17 exact-head CI | Passed on `7965733a9ef8ed68ae66c6221a0cc381f4aed8cf`; Remix/frontend/API checks, B3/B4, CI script verification and Sonar passed; merged as `efbe24afcc2580c8beb738c1db98d739dcf6a02c` |
+| PR #18 exact-head CI | Pending; do not count as passed until every required check completes on the candidate SHA |
 | Broad multi-browser business E2E | Not run; legacy fixtures/routes/credentials remain a separate task |
 
 The v7 Framework Mode stage is a mandatory intermediate bridge to the requested React Router v8 + React 19 target, not the final migration destination. The initial review of all three custom `shouldRevalidate` implementations is complete; seven custom response-header routes still need explicit `data()`/header-merging regression coverage. Migrate deprecated `json()`/`defer()` response patterns incrementally and adopt the required route configuration without changing the existing public route contract.
