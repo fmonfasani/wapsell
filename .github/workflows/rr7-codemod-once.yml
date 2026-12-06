@@ -50,7 +50,7 @@ jobs:
             find app tests -type f -name '*.js' -print
             find app tests -type f -name '*.jsx' -print
           )
-          npx --yes jscodeshift@0.15.1 --run-in-band --parser=tsx -t /tmp/remix-to-react-router.cjs package.json tsconfig.json "${source_files[@]}"
+          npx --yes jscodeshift@0.15.1 --run-in-band --parser=tsx -t /tmp/remix-to-react-router.cjs package.json tsconfig.json vite.config.ts "${source_files[@]}"
           node - <<'NODE'
           const fs = require('node:fs');
           const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
@@ -137,7 +137,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("Dockerfile")
+          p = Path('Dockerfile')
           text = p.read_text()
           old = 'CMD ["node", "node_modules/@remix-run/serve/dist/cli.js", "./build/server/index.js"]'
           if old in text:
@@ -149,113 +149,9 @@ jobs:
         shell: bash
         run: |
           git rm .github/workflows/rr7-codemod-once.yml
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A apps/wapsell-remix
-          git commit -m "feat(remix): migrate app to React Router v7 Framework Mode"
-          git push origin migration/remix-to-react-router-v7-framework-20261206
-)
-          npx --yes jscodeshift@0.15.1 --run-in-band --parser=tsx -t /tmp/remix-to-react-router.cjs package.json tsconfig.json "${source_files[@]}"
-          node - <<'NODE'
-          const fs = require('node:fs');
-          const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-          if (!p.dependencies?.['react-router'] || Object.keys({...p.dependencies, ...p.devDependencies}).some(name => name.startsWith('@remix-run/'))) {
-            throw new Error('Pinned codemod did not migrate the full Remix dependency graph');
-          }
-          p.scripts.typecheck = 'react-router typegen && tsc --noEmit';
-          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + String.fromCharCode(10));
-          NODE
-
-      - name: Install migrated dependencies and generate lockfile
-        working-directory: apps/wapsell-remix
-        run: npm install --no-audit --no-fund
-
-      - name: Configure React Router Framework Mode and preserve flat routes
-        working-directory: apps/wapsell-remix
-        shell: bash
-        run: |
-          cat > vite.config.ts <<'EOF'
-          import { fileURLToPath } from 'node:url';
-          import { reactRouter } from '@react-router/dev/vite';
-          import { defineConfig } from 'vite';
-
-          export default defineConfig({
-            server: {
-              port: 3000,
-              strictPort: true,
-            },
-            resolve: {
-              alias: {
-                '~': fileURLToPath(new URL('./app', import.meta.url)),
-              },
-            },
-            plugins: [reactRouter()],
-          });
-          EOF
-
-          cat > react-router.config.ts <<'EOF'
-          import type { Config } from '@react-router/dev/config';
-
-          export default {
-            ssr: true,
-          } satisfies Config;
-          EOF
-
-          cat > app/routes.ts <<'EOF'
-          import { flatRoutes } from '@react-router/fs-routes';
-          import type { RouteConfig } from '@react-router/dev/routes';
-
-          export default flatRoutes() satisfies RouteConfig;
-          EOF
-
-          npm install --save-dev @react-router/fs-routes@^7 --no-audit --no-fund
-
-          node - <<'NODE'
-          const fs = require('node:fs');
-          const p = JSON.parse(fs.readFileSync('tsconfig.json', 'utf8'));
-          p.include = [...new Set([...(p.include || []), '.react-router/types/**/*'])];
-          p.compilerOptions = p.compilerOptions || {};
-          p.compilerOptions.rootDirs = [...new Set([...(p.compilerOptions.rootDirs || []), '.', './.react-router/types'])];
-          const nl = String.fromCharCode(10);
-          fs.writeFileSync('tsconfig.json', JSON.stringify(p, null, 2) + nl);
-          const ignore = '.gitignore';
-          const current = fs.existsSync(ignore) ? fs.readFileSync(ignore, 'utf8') : '';
-          if (!current.split(nl).map(line => line.trim()).includes('.react-router/')) {
-            fs.writeFileSync(ignore, current + (current.endsWith(nl) || current.length === 0 ? '' : nl) + '.react-router/' + nl);
-          }
-          NODE
-
-          node - <<'NODE'
-          const fs = require('node:fs');
-          const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-          for (const name of ['react-router', '@react-router/dev', '@react-router/node', '@react-router/serve', '@react-router/fs-routes']) {
-            if (![p.dependencies, p.devDependencies].some(group => group && group[name])) {
-              throw new Error('Missing React Router package: ' + name);
-            }
-          }
-          if (!p.scripts.start?.includes('react-router-serve')) throw new Error('Missing React Router production start script');
-          NODE
-
-      - name: Update production Docker command
-        working-directory: apps/wapsell-remix
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("Dockerfile")
-          text = p.read_text()
-          old = 'CMD ["node", "node_modules/@remix-run/serve/dist/cli.js", "./build/server/index.js"]'
-          if old in text:
-              text = text.replace(old, 'CMD ["npm", "run", "start"]')
-          p.write_text(text)
-          PY
-
-      - name: Commit generated migration and remove one-time runner
-        shell: bash
-        run: |
-          git rm .github/workflows/rr7-codemod-once.yml
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A apps/wapsell-remix
-          git commit -m "feat(remix): migrate app to React Router v7 Framework Mode"
+          git diff --cached --check
+          git commit -m 'feat(remix): migrate app to React Router v7 Framework Mode'
           git push origin migration/remix-to-react-router-v7-framework-20261206
