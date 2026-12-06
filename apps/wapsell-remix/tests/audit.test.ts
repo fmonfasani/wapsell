@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, sessionCookie, stubApi, runRoute } from './helpers/route';
+import { ok, sessionCookie, stubApi, runRoute, type RouteResponse } from './helpers/route';
 import { loader as listLoader } from '../app/routes/_business.panel.auditoria';
 import { loader as detailLoader } from '../app/routes/_business.panel.auditoria_.$id';
 import { loader as exportLoader } from '../app/routes/_business.panel.auditoria_.exportar';
@@ -50,7 +50,7 @@ describe('audit routes', () => {
     api.mockResolvedValueOnce(
       new Response(JSON.stringify({ message: 'desde va como AAAA-MM-DD' }), { status: 400 }),
     );
-    const res = await runRoute(listLoader, await args('/panel/auditoria?desde=mal'));
+    const res = await runRoute(listLoader, await args('/panel/auditoria?desde=mal')) as RouteResponse;
     expect(await res.json()).toEqual({ list: null, error: 'desde va como AAAA-MM-DD' });
   });
 
@@ -73,7 +73,7 @@ describe('audit routes', () => {
         },
       }),
     );
-    const res = await runRoute(exportLoader, await args('/panel/auditoria/exportar?tema=caja'));
+    const res = await runRoute(exportLoader, await args('/panel/auditoria/exportar?tema=caja')) as RouteResponse;
     expect(api.mock.calls[0][0]).toBe('http://api.test/auditoria/exportar?tema=caja');
     expect(res.headers.get('content-disposition')).toContain('auditoria.csv');
   });
