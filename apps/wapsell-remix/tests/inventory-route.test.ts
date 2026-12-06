@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, postTo, runRoute, stubApi } from './helpers/route';
+import { ok, postTo, stubApi } from './helpers/route';
 import { action as inventoryAction } from '../app/routes/_business.panel.inventario';
 import { action as purchasesAction } from '../app/routes/_business.panel.compras';
 import {
