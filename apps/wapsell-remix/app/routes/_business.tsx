@@ -1,4 +1,7 @@
 import { json, redirect, type LinksFunction, type LoaderFunctionArgs } from '@remix-run/node';
+
+export const headers = mergeRouteHeaders;
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
 import { Outlet, useLoaderData, useParams } from '@remix-run/react';
 import panelStyles from '../styles/panel.css?url';
 import { AppShell, type ShellUser } from '~/components/panel/AppShell';
