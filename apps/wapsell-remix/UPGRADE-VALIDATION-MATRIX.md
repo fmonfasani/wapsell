@@ -203,3 +203,10 @@ The v7 Framework Mode stage is a mandatory intermediate bridge to the requested 
 | Docker / production deployment | Not run for the isolated v7 compatibility worktree; no deployment performed |
 
 The Stage D follow-up is tracked in [PR #25](https://github.com/fmonfasani/wapsell/pull/25), branch `migration/rr8-stage-d-compat-validation`. It carries the normalized `url.search` redirect handling and regression coverage into the RR8 target branch. PR checks remain the final exact-head CI gate; this isolated local validation is not a substitute for those checks.
+
+
+## React Router 8 cross-browser framework smoke (2026-12-06)
+
+On main commit `c20a7a47c4a988c871afc375f6691aa075aea363`, the focused framework E2E suite was run locally with the three Playwright projects enabled: **15/15 passed** (Chromium, Firefox and WebKit), covering lazy route discovery, deep-link reload, client-side Single Fetch, loader cache headers and trailing-slash-aware data URLs.
+
+The migration quality workflow now installs Chromium, Firefox and WebKit and runs these focused route-discovery/Single-Fetch specs in all three projects. This is framework transport/browser compatibility coverage; it does **not** claim the broader business journeys are covered. The legacy multi-browser business E2E suite remains an explicit gap until its stale fixtures/routes/credentials are repaired.
