@@ -1,7 +1,5 @@
+import { parseFormData } from '@remix-run/form-data-parser';
 import {
-  json,
-  unstable_createMemoryUploadHandler,
-  unstable_parseMultipartFormData,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
@@ -59,7 +57,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ),
   ]);
   const { DocumentoLegajo, ...data } = dossier;
-  return json({
+  return data({
     rol: (user?.rol as string) ?? '',
     // OR-B4-060: the API's current state wins over the session (a rejection shows right away).
     estadoLegajo: status?.estadoLegajo ?? (user?.estadoLegajo as string | null) ?? null,
@@ -80,12 +78,9 @@ type ActionData = { ok: boolean; intent: string; message: string };
 
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
-  const form = await unstable_parseMultipartFormData(
-    request,
-    unstable_createMemoryUploadHandler({ maxPartSize: MAX_DOCUMENT_BYTES }),
-  ).catch(() => null);
+  const form = await parseFormData(request, { maxFileSize: MAX_DOCUMENT_BYTES, maxFiles: 1, maxTotalSize: MAX_DOCUMENT_BYTES + 1024 * 1024 }).catch(() => null);
   if (!form)
-    return json<ActionData>(
+    return data<ActionData>(
       { ok: false, intent: 'upload', message: 'El archivo supera los 10 MB.' },
       { status: 413 },
     );
@@ -99,24 +94,24 @@ export async function action({ request }: ActionFunctionArgs) {
         if (value) body[field.name] = value;
       }
       await apiRequest(token, '/legajo/mi-legajo', { method: 'PATCH', body: JSON.stringify(body) });
-      return json<ActionData>({ ok: true, intent, message: 'Datos guardados.' });
+      return data<ActionData>({ ok: true, intent, message: 'Datos guardados.' });
     }
     if (intent === 'upload') {
       const file = form.get('archivo');
       const tipo = String(form.get('tipo') ?? '');
       const vencimiento = String(form.get('vencimiento') ?? '');
       if (!(file instanceof File) || file.size === 0)
-        return json<ActionData>(
+        return data<ActionData>(
           { ok: false, intent, message: 'Elegí el archivo.' },
           { status: 400 },
         );
       if (!DOCUMENT_TYPES.some((d) => d.value === tipo))
-        return json<ActionData>(
+        return data<ActionData>(
           { ok: false, intent, message: 'Elegí qué documento es.' },
           { status: 400 },
         );
       if (!/^\d{4}-\d{2}-\d{2}$/.test(vencimiento)) {
-        return json<ActionData>(
+        return data<ActionData>(
           { ok: false, intent, message: 'Indicá hasta cuándo vale el documento.' },
           { status: 400 },
         );
@@ -126,12 +121,12 @@ export async function action({ request }: ActionFunctionArgs) {
       upload.append('vencimiento', vencimiento);
       upload.append('archivo', file, file.name);
       await apiUpload(token, '/legajo/mi-legajo/documentos', upload);
-      return json<ActionData>({ ok: true, intent, message: 'Documento subido.' });
+      return data<ActionData>({ ok: true, intent, message: 'Documento subido.' });
     }
-    return json<ActionData>({ ok: false, intent, message: 'Acción desconocida.' }, { status: 400 });
+    return data<ActionData>({ ok: false, intent, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
     if (error instanceof ApiError)
-      return json<ActionData>(
+      return data<ActionData>(
         { ok: false, intent, message: error.message },
         { status: error.status },
       );
