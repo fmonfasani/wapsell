@@ -197,12 +197,14 @@ All four approved, isolated future-flag changes are now merged:
 - `v3_singleFetch` is enabled independently in the Remix Vite configuration, with the Future type augmentation in `app/types/single-fetch.d.ts` (included by the app TypeScript project).
 - `SINGLE-FETCH-MIGRATION-AUDIT.md` records the 118-route inventory, current resource routes, response-header and revalidation risks, and the migration work intentionally deferred.
 - The candidate adds a Chromium client-navigation test that verifies a `.data` request and checks the loader result, and extends the production-container smoke to validate the external health JSON payload.
-- This candidate is not complete until exact-head CI passes. Existing `json()` response wrappers remain for Remix v2 compatibility and will be migrated incrementally before React Router v7.
+- Exact-head CI passed on `1beb60a375326501b2d22a0c375630d441df0222`: all 30 reported check runs are accounted for, with every required check green. Remix Quality, Jest, lint/typecheck, Docker smoke, Chromium E2E, B3, B4 and SonarCloud all passed. Sonar reports 0 new issues and 0 security hotspots.
+- Push workflows F0 Baseline, Remix Quality and B4 Verification Infrastructure also passed on the same SHA.
+- `json()` response wrappers remain for Remix v2 compatibility and will be migrated incrementally before React Router v7.
 
 ### Remaining Stage B work
 
 - Initial action 4xx/5xx revalidation and all three custom `shouldRevalidate` implementations have been inspected; retain targeted regression coverage for MFA activation, cart sync/order and delivery quotes.
-- Convert custom response status/header handling to `data()` where needed and add route header merging for data requests; seven route modules have custom response headers and no route-level `headers` exports currently exist.
+- Before Stage C, add explicit multi-loader header-merging tests for the seven custom response-header routes (including MFA `Set-Cookie`) and convert custom response status/header handling to `data()` where required. No route-level `headers` exports currently exist.
 - Migrate `json()` wrappers route-by-route to naked object returns; preserve externally consumed resource routes as explicit HTTP `Response` values.
 - `v3_routeConfig` remains a separate route-convention migration. Preserve the 118 file-based route modules through an explicit route-config adapter rather than opportunistic route renaming.
 - Full multi-browser business E2E remains a separate fixture-repair task; focused Chromium migration tests do not substitute for it.
