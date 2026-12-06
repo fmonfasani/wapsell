@@ -5,6 +5,7 @@ import { loader as businessesLoader } from '../app/routes/_platform.$lang.platfo
 import { loader as businessLoader } from '../app/routes/_platform.$lang.platform-admin.negocios_.$id';
 import { loader as adoptionLoader } from '../app/routes/_platform.$lang.platform-admin.uso';
 import { loader as activityLoader } from '../app/routes/_platform.$lang.platform-admin.actividad';
+import { loader as auditLoader } from '../app/routes/_platform.$lang.platform-admin.auditoria';
 import { activityLabel, newBusinessFrom, slugFrom } from '../app/utils/platform';
 import {
   action as newBusinessAction,
@@ -58,6 +59,30 @@ describe('platform routes', () => {
     expect(api.mock.calls[0][0]).toBe(
       'http://api.test/platform-admin/businesses?page=2&search=almac%C3%A9n',
     );
+  });
+
+  it('returns the platform audit page as plain Single Fetch data', async () => {
+    const audit = {
+      total: 1,
+      page: 2,
+      pageSize: 50,
+      items: [
+        {
+          id: 'audit-1',
+          fecha: '2026-12-06T10:00:00.000Z',
+          accion: 'PLATFORM_VIEW',
+          negocio: { id: 'business-1', nombre: 'Almacén Centro' },
+          quien: { nombre: 'Equipo Wapsell', email: 'equipo@wapsell.test' },
+        },
+      ],
+    };
+    api.mockResolvedValueOnce(ok(audit));
+
+    const loaded = await auditLoader(await args('/es/platform-admin/auditoria?page=2'));
+
+    expect(loaded).toEqual({ audit });
+    expect(loaded).not.toBeInstanceOf(Response);
+    expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/audit?page=2');
   });
 
   it('returns platform activity months as plain Single Fetch data', async () => {
