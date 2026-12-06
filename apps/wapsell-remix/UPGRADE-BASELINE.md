@@ -80,3 +80,26 @@ This sequencing keeps the approved final target unchanged while reducing the siz
 4. Migrate to React Router v7 Framework Mode, then adopt v8 compatibility flags and resolve deprecations.
 5. Upgrade to React Router v8 and React 19.2.7+ only after the intermediate gates pass.
 6. Run typecheck, lint, unit tests, production build, and critical E2E; compare behavior against the baseline before opening a merge-ready PR.
+
+
+## Migration documentation package
+
+The implementation contract and supporting records are maintained alongside this baseline:
+
+- [ADR-001 — target decision and rejected alternatives](./ADR-001-react19-react-router8.md)
+- [Execution plan — staged implementation, protected invariants, rollback and Definition of Done](./UPGRADE-EXECUTION-PLAN.md)
+- [Validation matrix — gates, critical journeys and evidence template](./UPGRADE-VALIDATION-MATRIX.md)
+
+The source-tree audit records 118 route modules and identifies the root document/PWA behavior, middleware, server integrations, CSS URL imports, Docker runtime and test-runner configuration. The detailed inventory and stage-specific checks are in the execution plan and validation matrix.
+
+## Documentation closure status
+
+- Target architecture and migration sequence: documented.
+- Current runtime baseline and CI evidence: documented.
+- Route/runtime compatibility audit scope: documented.
+- Stage-by-stage implementation plan: documented.
+- Protected invariants and explicit non-goals: documented.
+- Validation matrix and PR evidence template: documented.
+- Rollback and delivery constraints: documented.
+- ADR for target and rejected alternatives: documented.
+- Runtime migration: **not started**. The next engineering session is implementation-only, beginning with Classic Remix → Remix Vite on Remix v2 (Stage A). Do not reopen documentation unless new source evidence invalidates a decision or an actual implementation blocker requires an ADR amendment.
