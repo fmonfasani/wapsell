@@ -1,6 +1,9 @@
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs } from '@remix-run/node';
 import { requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 /** E3 — whether push is on, and the public key this browser subscribes with. */
 export async function loader({ request }: LoaderFunctionArgs) {
