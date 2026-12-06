@@ -71,7 +71,7 @@ Enable one flag per focused change, after reviewing the official migration guide
 
 **Exit criteria:** each flag has a dedicated regression result and can be isolated/reverted independently.
 
-### Stage C — Remix v2 to React Router v7 Framework Mode
+### Stage C — Remix v2 to React Router v7 Framework Mode (mandatory bridge to v8)
 
 1. Follow the official package and import migration exactly.
 2. Convert framework configuration and generated type conventions.
@@ -181,21 +181,34 @@ The migration is complete only when all are true:
 | `v3_fetcherPersist` | Pending fetchers survive owner unmount until idle; source audit covers route/components/hooks and the implications for mutations and redirects | PR #11 merged; exact-head quality, Jest, lint/typecheck, B3 and B4 passed |
 | `v3_relativeSplatPath` | Changes relative path resolution under multi-segment splat routes | PR #12 merged; audit found one loader-only splat with an absolute redirect; focused redirect tests and exact-head Remix quality, Jest, lint/typecheck, Sonar, B3 and B4 passed |
 
-The latest post-merge B4 Verification Infrastructure run on main, `47600192517`, completed successfully: all six enforce/shadow shards and both aggregate API verification jobs passed.
+The post-merge B4 Verification Infrastructure run on main after PR #13, `47604890640`, completed successfully: all six enforce/shadow shards and both aggregate API verification jobs passed.
 
-### Current candidate — `v3_lazyRouteDiscovery`
+### Stage B — Remix v2 future flags integrated into main
 
-- Candidate branch: `migration/react19-rr8-stage-b-lazy-route-discovery-20261206`.
-- The flag is enabled independently in `vite.config.ts`; the three previously merged flags are unchanged.
-- Static audit found file-based routing only, no custom route-manifest consumer, no route-config file, and no service-worker interception/caching of route manifests or HTML.
-- Added `LAZY-ROUTE-DISCOVERY-AUDIT.md` and a focused Playwright spec that verifies client navigation from login to the recovery route, navigation back, direct deep-link SSR and reload.
-- The Remix migration quality workflow now installs Chromium and runs that focused spec with an ephemeral session secret and a dummy API base URL before Docker validation.
-- Exact-head CI passed on `ec8c0ed8512c3000217ea5355a4a5c0a594f4e9e`: Remix migration quality, focused Chromium route-discovery E2E, Docker image/container smoke, F0 baseline, Jest, lint/typecheck, B3 tenant isolation and B4 verification. Follow-up workflow-only hardening commits `9c0588f` and `7548229` make the Sonar diagnostic gracefully skip authenticated lookups when `SONAR_TOKEN` is absent and invoke the lockfile-installed Playwright CLI directly; their exact-head checks are running.
+All four approved, isolated future-flag changes are now merged:
+- `v3_throwAbortReason`, `v3_fetcherPersist` and `v3_relativeSplatPath` were merged in PRs #8, #11 and #12.
+- `v3_lazyRouteDiscovery` was merged in PR #13. Exact candidate SHA: `8c7cae718b0d9da03f4d5d4e858606850d69b8a7`; merge commit: `b89f292150d4e51163fb13ed9dd90520c8d93bcd`.
+- PR #13 passed all 27 exact-head checks, including Remix Quality, Jest, lint/typecheck, B3, B4 and SonarCloud. Sonar Quality Gate passed with 0 new issues and 0 security hotspots.
+- Post-merge B4 on `main` run #47604890640 passed: all six enforce/shadow shards and both aggregate API verification jobs succeeded.
+
+### Current candidate — Single Fetch preparation
+
+- Candidate branch: `migration/react-router-v7-bridge-single-fetch-20261206`.
+- `v3_singleFetch` is enabled independently in the Remix Vite configuration, with the Future type augmentation in `app/types/single-fetch.d.ts` (included by the app TypeScript project).
+- `SINGLE-FETCH-MIGRATION-AUDIT.md` records the 118-route inventory, current resource routes, response-header and revalidation risks, and the migration work intentionally deferred.
+- The candidate adds a Chromium client-navigation test that verifies a `.data` request and checks the loader result, and extends the production-container smoke to validate the external health JSON payload.
+- This candidate is not complete until exact-head CI passes. Existing `json()` response wrappers remain for Remix v2 compatibility and will be migrated incrementally before React Router v7.
 
 ### Remaining Stage B work
 
-- `v3_singleFetch` remains separate and blocked on the full loader/action response audit: raw-object serialization, `json()`/`defer()`, status codes, headers, cookies, redirects, streaming and externally consumed resource routes.
-- `v3_routeConfig` is not part of the approved flag sequence; it changes routing conventions and requires a separate route-convention decision.
-- Full multi-browser business E2E remains not run because existing fixtures/specs are stale. The focused Chromium test is not a substitute for that broader suite.
+- Initial action 4xx/5xx revalidation and all three custom `shouldRevalidate` implementations have been inspected; retain targeted regression coverage for MFA activation, cart sync/order and delivery quotes.
+- Convert custom response status/header handling to `data()` where needed and add route header merging for data requests; seven route modules have custom response headers and no route-level `headers` exports currently exist.
+- Migrate `json()` wrappers route-by-route to naked object returns; preserve externally consumed resource routes as explicit HTTP `Response` values.
+- `v3_routeConfig` remains a separate route-convention migration. Preserve the 118 file-based route modules through an explicit route-config adapter rather than opportunistic route renaming.
+- Full multi-browser business E2E remains a separate fixture-repair task; focused Chromium migration tests do not substitute for it.
+
+### Stage C — required React Router v7 bridge, not the target
+
+The v7 Framework Mode step is an intermediate compatibility stage required by the official v8 upgrade path. The migration must continue through the v8 compatibility flags and finish on React Router v8 + React 19; stopping at v7 does not satisfy the project target.
 
 The final target remains **React Router 8 + React 19.2.7+**. React Router 7 remains only the documented migration bridge.
