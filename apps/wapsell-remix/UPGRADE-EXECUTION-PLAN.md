@@ -199,3 +199,21 @@ The latest post-merge B4 Verification Infrastructure run on main, `47600192517`,
 - Full multi-browser business E2E remains not run because existing fixtures/specs are stale. The focused Chromium test is not a substitute for that broader suite.
 
 The final target remains **React Router 8 + React 19.2.7+**. React Router 7 remains only the documented migration bridge.
+
+
+## 9. ERP + BPMN architecture and future data transformation
+
+The framework migration is also the architectural preparation workstream for Wapsell's ERP and first-party BPMN 2.0.2 platform direction. See [UPGRADE-ERP-BPMN-DATA-INTEGRATION.md](./UPGRADE-ERP-BPMN-DATA-INTEGRATION.md) for the integrated target, data ownership constraints, migration planes and later implementation gates.
+
+Mandatory constraints:
+
+- Keep the current Stage A–E framework sequence and its acceptance gates unchanged.
+- The current framework PRs remain frontend-runtime changes. Do not introduce Prisma schema/migration, data backfill, NestJS DTO/API, auth/session, tenant authorization, transaction, Socket.IO or Kafka contract changes into those PRs.
+- Use the framework work to preserve and verify the Customer, Business Operations and Platform Admin boundaries, server-established Business Context, API contracts, SSR and PWA behavior.
+- Design ERP domain ownership and BPMN integration against NestJS public application capabilities. The React Router application is the designer/operations UI; it is not the BPMN execution runtime or persistence authority.
+- Treat the physical Empresa/Business, User/Membership and process-engine data transformations as separate, explicitly approved workstreams after their ownership maps, migration specifications, reconciliation tests and rollback plans are complete.
+- No destructive rename or blind `empresaId` → `businessId` replacement. The Prisma schema contains mixed legacy/new Business ownership fields; map models and foreign keys individually.
+- The first production Business and its sales, orders, payments, inventory, purchasing, cash and audit history must remain intact throughout any later migration.
+- AI-assisted BPMN-to-code generation is a later product stage. Generated code, contracts and migrations require tests, review and explicit approval before merge or deployment.
+
+This section records architectural integration and does not authorize database changes or expand the current framework PR's implementation scope.
