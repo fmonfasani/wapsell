@@ -104,7 +104,7 @@ export class MercadoPagoProviderService implements IPaymentProvider {
     const parts = signature.split(',').map((part) => part.trim().split('=', 2));
     const timestamp = parts.find(([key]) => key === 'ts')?.[1];
     const receivedHash = parts.find(([key]) => key === 'v1')?.[1];
-    if (!timestamp || !/^\\d+$/.test(timestamp) || !receivedHash) {
+    if (!timestamp || !/^\d+$/.test(timestamp) || !receivedHash) {
       return { valid: false, payload: null };
     }
 
