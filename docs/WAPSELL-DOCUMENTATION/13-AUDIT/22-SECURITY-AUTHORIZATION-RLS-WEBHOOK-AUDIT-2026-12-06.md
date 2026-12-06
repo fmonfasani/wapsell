@@ -22,7 +22,7 @@ A second architectural risk is the split database access model: `PrismaService` 
 ### SEC-01 — Payment webhook endpoints were blocked by global JWT authentication
 
 - **Severity:** Critical (functional/security boundary)
-- **Status:** Code remediation committed; automated test execution pending
+- **Status:** JWT bypass and provider-specific signature verification implemented in source; automated test execution and provider sandbox validation pending
 - **Evidence:**
   - `apps/api/src/app.module.ts` registers `JwtAuthGuard` as the first global `APP_GUARD`.
   - `apps/api/src/payments/payment.controller.ts` declares `POST /pagos/webhooks/stripe` and `POST /pagos/webhooks/mercadopago`, but neither handler nor controller is marked `@Public()`.
@@ -31,7 +31,7 @@ A second architectural risk is the split database access model: `PrismaService` 
 - **Impact:** real provider callbacks cannot reach signature verification/dispatch without an application JWT. Payment state may fail to reconcile from provider events.
 - **Remediation committed:** only `handleStripeWebhook` and `handleMercadoPagoWebhook` now carry `@Public()`, which exempts those handlers from the global JWT guard. Both retain `@CanonicalPermission(PROVIDER_WEBHOOK)`, mandatory signature checks, and stored-record tenant resolution. Ordinary payment routes remain authenticated.
 - **Regression test added:** `apps/api/src/payments/payment.controller.spec.ts` asserts both webhook handlers are public to JWT but retain the provider-webhook policy, and that payment-intent creation is not public.
-- **Still required:** run the focused Jest test and add HTTP/E2E tests proving no JWT + valid provider signature succeeds, invalid/missing signature fails, and tenant ownership is derived from stored payment/refund records. This code change does not implement official provider signature formats.
+- **Still required:** run focused Jest tests and add HTTP/E2E tests proving no JWT + valid provider signature succeeds, invalid/missing signature fails, raw body is preserved, and tenant ownership is derived from stored payment/refund records. Provider sandbox validation remains mandatory.
 - **Do not:** make the whole controller public or accept tenant/company ID from callback query/body.
 
 ### SEC-02 — The system database role bypasses RLS; safety relies on application-level scoping
@@ -147,3 +147,17 @@ Before a workflow engine can execute business commands, close these prerequisite
 After the initial audit, commit `0a59abbffecd95220c008d5993660a31bd4e35e7` adds `@Public()` to the two provider webhook handlers only. Commit `be08bb8a387ef95d6f91fce34b965ada7558cb69` adds a metadata regression test.
 
 This removes the known JWT-layer rejection without weakening provider signature requirements. It is a narrow code fix, **not** a declaration that payment webhooks are production-ready: official Stripe/MercadoPago signature verification and HTTP-level tests remain open. The test has been committed but was not executed during this inspection.
+
+
+## 8. Follow-up implementation — provider signature formats
+
+Commits on the inspected branch:
+- `9a8ab951`: enable Nest raw-body capture (`rawBody: true`).
+- `b4ccdbaa` and `5bdb0a09`: Stripe signature verification over the exact raw bytes, signed as `timestamp.rawBody`, HMAC-SHA256, constant-time digest comparison, and a default 300-second timestamp tolerance (configurable with `STRIPE_WEBHOOK_TOLERANCE_SECONDS`).
+- `84cc9b1e` and `89370fa8`: Mercado Pago manifest verification using `data.id` from the query, `x-request-id`, and `ts` from `x-signature`; HMAC-SHA256 and constant-time comparison.
+- `4192218a`, `7092507a`, `dd53f703`: controllers now pass raw Stripe body and Mercado Pago signature context to their respective validators; only webhook handlers remain JWT-public.
+- `0ef962e8`: provider signature tests rewritten for the documented signing formats.
+
+The implementation follows Stripe's signed raw-payload/timestamp format and Mercado Pago's documented manifest. Sources: Stripe's official Node webhook implementation (<https://github.com/stripe/stripe-node/blob/master/src/Webhooks.ts>) and Mercado Pago's official webhook documentation (<https://www.mercadopago.com.ar/developers/en/docs/checkout-pro-preferences/payment-notifications>).
+
+**Validation status:** code and tests are committed, but no local Jest/typecheck run or provider sandbox delivery was executed in this session. Do not mark the webhook integration production-ready until CI and sandbox validation pass. The current payment provider classes still contain mock payment-intent/confirm/refund operations; this work only replaces webhook signature validation.
