@@ -13,6 +13,7 @@ import {
 } from '../app/routes/_customer.tienda_.$slug_.envio';
 import { shouldRevalidate as storeShouldRevalidate } from '../app/routes/_customer.tienda_.$slug';
 import { mergeRouteHeaders } from '../app/utils/route-headers.server';
+import { toResponse } from './helpers/route';
 
 type RouteArgs = {
   request: Request;
@@ -45,13 +46,13 @@ async function invoke(
   params: Record<string, string> = {},
   cookie?: string,
 ) {
-  return (loader as Loader)({
+  return toResponse(await (loader as Loader)({
     request: new Request(`http://app.test${path}`, {
       headers: cookie ? { Cookie: cookie } : {},
     }),
     params,
     context: {},
-  }) as Promise<Response>;
+  }));
 }
 
 describe('Single Fetch header merging', () => {
