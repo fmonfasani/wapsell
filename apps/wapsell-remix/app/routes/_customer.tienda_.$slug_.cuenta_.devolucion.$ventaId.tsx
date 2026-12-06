@@ -18,7 +18,7 @@ import { formatDateTime, formatMoney } from '~/utils/format';
  * /tienda/:slug/cuenta/devolucion/:ventaId. It reaches the Business «Por autorizar».
  */
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [{ title: data ? `Pedir devolución | ${data.store.nombre}` : 'Devolución' }];
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [{ title: loaderData ? `Pedir devolución | ${loaderData.store.nombre}` : 'Devolución' }];
 
 async function purchaseFor(request: Request, slug: string, saleId: string) {
   const customer = await getStoreCustomer(request, slug);

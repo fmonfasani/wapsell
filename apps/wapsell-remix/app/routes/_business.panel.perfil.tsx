@@ -1,4 +1,5 @@
 import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import type { JSX } from 'react';
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import QRCode from 'qrcode';
 import { commitSession, getCurrentUser, getSession, requireAuth } from '~/services/auth.server';

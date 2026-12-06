@@ -32,8 +32,8 @@ import { isActive, orderToTrack } from '~/utils/tracking';
  * (OR-B4-035 rule 1) and sign out.
  */
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: data ? `Mi cuenta | ${data.store.nombre}` : 'Tienda no encontrada' },
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
+  { title: loaderData ? `Mi cuenta | ${loaderData.store.nombre}` : 'Tienda no encontrada' },
 ];
 
 export async function loader({ request, params }: LoaderFunctionArgs) {

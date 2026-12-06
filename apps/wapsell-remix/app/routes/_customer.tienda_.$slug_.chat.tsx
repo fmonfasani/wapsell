@@ -87,8 +87,8 @@ import { ensurePushSubscription, storePushSettings } from '~/utils/push';
  * Paquete 2: it looks like the panel's chat, and fills the phone's screen like WhatsApp.
  */
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: data ? `Mensajes | ${data.store.nombre}` : 'Tienda no encontrada' },
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
+  { title: loaderData ? `Mensajes | ${loaderData.store.nombre}` : 'Tienda no encontrada' },
 ];
 
 const MAX_LENGTH = 2000;

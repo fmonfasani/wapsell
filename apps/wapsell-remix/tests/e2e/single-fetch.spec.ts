@@ -4,6 +4,8 @@ test.describe('Single Fetch', () => {
   test('loads route loader data through one client-side .data request', async ({ page }) => {
     await page.goto('/es/auth/login');
     await expect(page.getByRole('heading', { name: /Ingresá a Wapsell/i })).toBeVisible();
+    // The heading is server-rendered; wait for hydration before exercising the client-side Link.
+    await page.waitForLoadState('networkidle');
 
     const dataRequestPromise = page.waitForRequest((request) => {
       const url = new URL(request.url());

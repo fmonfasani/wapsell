@@ -17,11 +17,11 @@ import { storePhotoSrc } from '~/utils/store-browse';
  * come with stage F.
  */
 
-export const meta: MetaFunction<typeof loader> = ({ data }) =>
-  data
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
+  loaderData
     ? [
-        { title: `${data.product.nombre} | ${data.store.nombre}` },
-        { name: 'description', content: (data.product.descripcion ?? `${data.product.nombre} en ${data.store.nombre}.`).slice(0, 155) },
+        { title: `${loaderData.product.nombre} | ${loaderData.store.nombre}` },
+        { name: 'description', content: (loaderData.product.descripcion ?? `${loaderData.product.nombre} en ${loaderData.store.nombre}.`).slice(0, 155) },
       ]
     : [{ title: 'Producto no encontrado' }];
 

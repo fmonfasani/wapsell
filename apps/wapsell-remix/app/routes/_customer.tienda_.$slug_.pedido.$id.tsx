@@ -27,8 +27,8 @@ export const links: LinksFunction = () => [
   { rel: 'stylesheet', href: trackingStyles },
 ];
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: data ? `Tu pedido | ${data.store.nombre}` : 'Tu pedido' },
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
+  { title: loaderData ? `Tu pedido | ${loaderData.store.nombre}` : 'Tu pedido' },
   { name: 'theme-color', content: '#0e1014' },
 ];
 

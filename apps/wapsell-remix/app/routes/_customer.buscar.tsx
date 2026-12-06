@@ -12,8 +12,8 @@ import explorerStyles from '../styles/explorer.css?url';
 
 export const links = () => [{ rel: 'stylesheet', href: explorerStyles }];
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => [
-  { title: data?.result.q ? `${data.result.q} · Buscar en Wapsell` : 'Buscar en Wapsell' },
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
+  { title: loaderData?.result.q ? `${loaderData.result.q} · Buscar en Wapsell` : 'Buscar en Wapsell' },
   { name: 'description', content: 'Buscá productos, marcas y negocios en todas las tiendas de Wapsell.' },
 ];
 
