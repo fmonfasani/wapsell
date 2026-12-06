@@ -7,7 +7,7 @@
     "dev": "react-router dev",
     "build": "react-router build",
     "start": "react-router-serve ./build/server/index.js",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "react-router typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -32,7 +32,9 @@
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1",
     "zod": "^4.6.6",
-    "react-router": "8.5.3"
+    "react-router": "8.5.3",
+    "@react-router/node": "8.5.3",
+    "@react-router/serve": "8.5.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.40.1",
@@ -51,8 +53,6 @@
     "vitest": "^5.0.5",
     "@react-router/dev": "8.5.3",
     "@react-router/fs-routes": "8.5.3",
-    "@react-router/node": "8.5.3",
-    "@react-router/serve": "8.5.3",
     "vite": "8.4.1"
   },
   "engines": {
