@@ -1,4 +1,4 @@
-import { runRoute } from "./helpers/route";
+import { runRoute, type RouteResponse } from "./helpers/route";
 import { describe, expect, it } from 'vitest';
 import { loader } from '../app/routes/$lang.dashboard.$';
 
@@ -7,7 +7,7 @@ async function redirectFrom(path: string, splat: string) {
     request: new Request(`http://app.test${path}`),
     params: { '*': splat },
     context: {},
-  });
+  }) as Promise<RouteResponse>;
 }
 
 describe('legacy localized dashboard splat redirect', () => {
