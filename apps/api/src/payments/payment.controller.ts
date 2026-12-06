@@ -8,8 +8,11 @@ import {
   Query,
   BadRequestException,
   Headers,
+  Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { RawBodyRequest } from '@nestjs/common';
+import type { Request } from 'express';
 import { PaymentService } from './payment.service';
 import { CreatePaymentIntentDto } from './dto/create-payment-intent.dto';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto';
@@ -134,18 +137,21 @@ export class PaymentController {
   @Public()
   @CanonicalPermission(PROVIDER_WEBHOOK)
   @Post('webhooks/stripe')
-  async handleStripeWebhook(@Headers('stripe-signature') signature: string, @Body() payload: any) {
+  async handleStripeWebhook(
+    @Headers('stripe-signature') signature: string,
+    @Req() request: RawBodyRequest<Request>,
+  ) {
     if (!signature) {
       throw new BadRequestException('Missing stripe-signature header');
     }
 
-    const verification = await this.stripeProvider.verifyWebhookSignature(signature, payload);
+    const verification = await this.stripeProvider.verifyWebhookSignature(signature, request.rawBody);
     if (!verification.valid) {
       throw new BadRequestException('Invalid stripe signature');
     }
 
-    const tipo = payload.type || 'payment.success';
-    return this.dispatchWebhook(tipo, verification.payload);
+    const tipo = verification.payload.type || 'payment.success';
+    return this.dispatchWebhook(tipo, payload);
   }
 
   /**
@@ -155,12 +161,17 @@ export class PaymentController {
   @Public()
   @CanonicalPermission(PROVIDER_WEBHOOK)
   @Post('webhooks/mercadopago')
-  async handleMercadoPagoWebhook(@Headers('x-signature') signature: string, @Body() payload: any) {
+  async handleMercadoPagoWebhook(
+    @Headers('x-signature') signature: string,
+    @Headers('x-request-id') requestId: string,
+    @Query('data.id') dataId: string,
+    @Body() payload: any,
+  ) {
     if (!signature) {
       throw new BadRequestException('Missing x-signature header');
     }
 
-    const verification = await this.mpProvider.verifyWebhookSignature(signature, payload);
+    const verification = await this.mpProvider.verifyWebhookSignature(signature, dataId, requestId);
     if (!verification.valid) {
       throw new BadRequestException('Invalid MercadoPago signature');
     }
