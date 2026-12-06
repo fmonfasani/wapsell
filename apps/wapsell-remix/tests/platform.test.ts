@@ -4,6 +4,7 @@ import { loader as layoutLoader } from '../app/routes/_platform';
 import { loader as businessesLoader } from '../app/routes/_platform.$lang.platform-admin.negocios';
 import { loader as businessLoader } from '../app/routes/_platform.$lang.platform-admin.negocios_.$id';
 import { loader as adoptionLoader } from '../app/routes/_platform.$lang.platform-admin.uso';
+import { loader as activityLoader } from '../app/routes/_platform.$lang.platform-admin.actividad';
 import { activityLabel, newBusinessFrom, slugFrom } from '../app/utils/platform';
 import {
   action as newBusinessAction,
@@ -57,6 +58,27 @@ describe('platform routes', () => {
     expect(api.mock.calls[0][0]).toBe(
       'http://api.test/platform-admin/businesses?page=2&search=almac%C3%A9n',
     );
+  });
+
+  it('returns platform activity months as plain Single Fetch data', async () => {
+    const meses = [
+      {
+        mes: '2026-11',
+        vendido: 125000,
+        negociosActivos: 8,
+        negociosNuevos: 2,
+        mensajes: 15,
+        ventas: 10,
+        pedidos: 5,
+      },
+    ];
+    api.mockResolvedValueOnce(ok({ meses }));
+
+    const loaded = await activityLoader(await args('/es/platform-admin/actividad?meses=12'));
+
+    expect(loaded).toEqual({ meses, months: 12 });
+    expect(loaded).not.toBeInstanceOf(Response);
+    expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/activity?months=12');
   });
 
   it('returns the platform adoption report as plain Single Fetch data', async () => {
