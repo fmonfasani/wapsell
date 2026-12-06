@@ -1,0 +1,69 @@
+name: React Router 8 migration
+
+on:
+  push:
+    branches:
+      - migration/react19-rr8-framework
+    paths:
+      - "apps/wapsell-remix/package.json"
+      - "apps/wapsell-remix/scripts/migrate-remix-imports.mjs"
+      - "apps/wapsell-remix/vite.config.ts"
+      - "apps/wapsell-remix/react-router.config.ts"
+      - "apps/wapsell-remix/app/routes.ts"
+      - "apps/wapsell-remix/app/entry.client.tsx"
+      - ".github/workflows/react-router8-migration.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: react-router8-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate-and-verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/wapsell-remix
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: migration/react19-rr8-framework
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.0"
+          cache: npm
+          cache-dependency-path: apps/wapsell-remix/package-lock.json
+      - name: Regenerate lockfile for approved framework versions
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Migrate framework package imports
+        run: node scripts/migrate-remix-imports.mjs
+      - name: Remove obsolete Remix compiler configuration
+        run: rm -f remix.config.ts
+      - name: Verify no Remix runtime imports remain
+        run: |
+          if grep -RIn --exclude-dir=node_modules --exclude-dir=build --exclude-dir=.git "@remix-run/" app tests scripts 2>/dev/null; then
+            echo "Unmigrated Remix package reference found."
+            exit 1
+          fi
+      - name: Commit generated migration changes on this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json app tests scripts remix.config.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "build(web): migrate Remix imports to React Router 8"
+            git push origin migration/react19-rr8-framework
+          fi
+      - name: TypeScript
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
