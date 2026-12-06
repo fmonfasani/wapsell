@@ -37,7 +37,7 @@ jobs:
         with:
           node-version: 22.22.0
 
-      - name: Build pinned codemod transformer
+      - name: Build pinned codemod transformers
         run: |
           npx --yes esbuild@0.24.0 .codemod-src/packages/remix-to-react-router/src/index.ts --bundle --platform=node --format=cjs --outfile=/tmp/remix-to-react-router.cjs
           npx --yes esbuild@0.24.0 .codemod-src/packages/remix-to-react-router/src/transformers/package-json.ts --bundle --platform=node --format=cjs --outfile=/tmp/remix-package-json.cjs
@@ -60,12 +60,11 @@ jobs:
           const transformed = transformPackageJson({ path: 'package.json', source });
           if (!transformed) throw new Error('Package dependency codemod produced no changes');
           const p = JSON.parse(transformed);
-          if (Object.keys({...p.dependencies, ...p.devDependencies}).some(name => name.startsWith('@remix-run/'))) {
+          if (!p.dependencies?.['react-router'] || Object.keys({...p.dependencies, ...p.devDependencies}).some(name => name.startsWith('@remix-run/'))) {
             throw new Error('Remix packages remain after dependency codemod');
           }
           p.scripts.typecheck = 'react-router typegen && tsc --noEmit';
           fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + String.fromCharCode(10));
-          }
           NODE
 
       - name: Install migrated dependencies and generate lockfile
@@ -114,16 +113,6 @@ jobs:
 
           node - <<'NODE'
           const fs = require('node:fs');
-          const { transformPackageJson } = require('/tmp/remix-package-json.cjs');
-          const source = fs.readFileSync('package.json', 'utf8');
-          const transformed = transformPackageJson({ path: 'package.json', source });
-          if (!transformed) throw new Error('Package dependency codemod produced no changes');
-          const p = JSON.parse(transformed);
-          if (Object.keys({...p.dependencies, ...p.devDependencies}).some(name => name.startsWith('@remix-run/'))) {
-            throw new Error('Remix packages remain after dependency codemod');
-          }
-          p.scripts.typecheck = 'react-router typegen && tsc --noEmit';
-          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + String.fromCharCode(10));
           const p = JSON.parse(fs.readFileSync('tsconfig.json', 'utf8'));
           p.include = [...new Set([...(p.include || []), '.react-router/types/**/*'])];
           p.compilerOptions = p.compilerOptions || {};
@@ -139,16 +128,7 @@ jobs:
 
           node - <<'NODE'
           const fs = require('node:fs');
-          const { transformPackageJson } = require('/tmp/remix-package-json.cjs');
-          const source = fs.readFileSync('package.json', 'utf8');
-          const transformed = transformPackageJson({ path: 'package.json', source });
-          if (!transformed) throw new Error('Package dependency codemod produced no changes');
-          const p = JSON.parse(transformed);
-          if (Object.keys({...p.dependencies, ...p.devDependencies}).some(name => name.startsWith('@remix-run/'))) {
-            throw new Error('Remix packages remain after dependency codemod');
-          }
-          p.scripts.typecheck = 'react-router typegen && tsc --noEmit';
-          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + String.fromCharCode(10));
+          const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
           for (const name of ['react-router', '@react-router/dev', '@react-router/node', '@react-router/serve', '@react-router/fs-routes']) {
             if (![p.dependencies, p.devDependencies].some(group => group && group[name])) {
               throw new Error('Missing React Router package: ' + name);
