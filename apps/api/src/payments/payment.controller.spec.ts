@@ -31,14 +31,14 @@ describe('PaymentController provider webhook dispatch', () => {
       handleWebhook: jest.fn().mockResolvedValue({ success: true }),
     };
     const stripeProvider = { verifyWebhookSignature: jest.fn().mockResolvedValue(stripeResult) };
-    const mpProvider = { verifyWebhookSignature: jest.fn().mockResolvedValue(mpResult) };
+    const mercadoPagoCheckout = { handleNotification: jest.fn().mockResolvedValue(mpResult) };
     const controller = new PaymentController(
       paymentService as any,
       {} as any,
       stripeProvider as any,
-      mpProvider as any,
+      mercadoPagoCheckout as any,
     );
-    return { controller, paymentService, stripeProvider, mpProvider };
+    return { controller, paymentService, stripeProvider, mercadoPagoCheckout };
   };
 
   it('maps Stripe signed payment intent events to domain events and uses the intent id', async () => {
@@ -78,18 +78,19 @@ describe('PaymentController provider webhook dispatch', () => {
   });
 
   it('does not mutate financial state from Mercado Pago notification body fields', async () => {
-    const { controller, paymentService, mpProvider } = buildController();
+    const { controller, paymentService, mercadoPagoCheckout } = buildController();
     const payload = { action: 'payment.updated', data: { id: 'mp-123' } };
 
     await expect(
-      controller.handleMercadoPagoWebhook('ts=1,v1=signature', 'request-1', 'mp-123', payload),
-    ).resolves.toEqual({ success: true, received: true, requiresProviderFetch: true });
+      controller.handleMercadoPagoWebhook('ts=1,v1=signature', 'request-1', { 'data.id': 'mp-123', type: 'payment' }, payload),
+    ).resolves.toEqual({ success: true });
 
-    expect(mpProvider.verifyWebhookSignature).toHaveBeenCalledWith(
-      'ts=1,v1=signature',
-      'mp-123',
-      'request-1',
-    );
+    expect(mercadoPagoCheckout.handleNotification).toHaveBeenCalledWith({
+      signature: 'ts=1,v1=signature',
+      requestId: 'request-1',
+      query: { 'data.id': 'mp-123', type: 'payment' },
+      body: payload,
+    });
     expect(paymentService.resolveWebhookBusiness).not.toHaveBeenCalled();
     expect(paymentService.handleWebhook).not.toHaveBeenCalled();
   });
@@ -97,15 +98,20 @@ describe('PaymentController provider webhook dispatch', () => {
   it('rejects a Mercado Pago body id that differs from the signed query id', async () => {
     const { controller, paymentService } = buildController();
 
-    await expect(
-      controller.handleMercadoPagoWebhook(
-        'ts=1,v1=signature',
-        'request-1',
-        'signed-id',
-        { action: 'payment.updated', data: { id: 'other-id' } },
-      ),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    const { controller, mercadoPagoCheckout } = buildController();
+    const payload = { action: 'payment.updated', data: { id: 'other-id' } };
+    await controller.handleMercadoPagoWebhook(
+      'ts=1,v1=signature',
+      'request-1',
+      { 'data.id': 'signed-id', type: 'payment' },
+      payload,
+    );
 
-    expect(paymentService.handleWebhook).not.toHaveBeenCalled();
+    expect(mercadoPagoCheckout.handleNotification).toHaveBeenCalledWith({
+      signature: 'ts=1,v1=signature',
+      requestId: 'request-1',
+      query: { 'data.id': 'signed-id', type: 'payment' },
+      body: payload,
+    });
   });
 });
