@@ -33,10 +33,21 @@ export default defineConfig({
     },
   ],
 
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120000,
-  },
+  webServer: [
+    {
+      command: 'node tests/e2e/mock-api-server.mjs',
+      url: 'http://127.0.0.1:3999/__health',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120000,
+    },
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:3000',
+      reuseExistingServer: !process.env.CI,
+      timeout: 120000,
+      env: {
+        API_BASE_URL: process.env.API_BASE_URL ?? 'http://127.0.0.1:3999',
+      },
+    },
+  ],
 });
