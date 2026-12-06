@@ -72,11 +72,11 @@ describe('panel upload', () => {
   it('asks for a file when none came', async () => {
     const form = new FormData();
     form.append('conversationId', 'c-1');
-    const response = (await runRoute(uploadAction, {
+    const response = toResponse(await runRoute(uploadAction, {
       request: new Request('http://app.test/panel/mensajes/adjuntar', { method: 'POST', body: form, headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(response.status).toBe(400);
     expect(api).not.toHaveBeenCalled();
   });
