@@ -1,4 +1,4 @@
-import { parseFormData } from '@remix-run/form-json-parser';
+import { parseFormData } from '@remix-run/form-data-parser';
 import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
