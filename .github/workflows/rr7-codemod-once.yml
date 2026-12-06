@@ -50,7 +50,7 @@ jobs:
             find app tests -type f -name '*.js' -print
             find app tests -type f -name '*.jsx' -print
           )
-          npx --yes jscodeshift@0.15.1 --run-in-band --parser=tsx -t /tmp/remix-to-react-router.cjs package.json tsconfig.json vite.config.ts "${source_files[@]}"
+          npx --yes jscodeshift@0.15.1 --run-in-band --extensions=js,jsx,ts,tsx,json --parser=tsx -t /tmp/remix-to-react-router.cjs package.json tsconfig.json vite.config.ts "${source_files[@]}"
           node - <<'NODE'
           const fs = require('node:fs');
           const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
