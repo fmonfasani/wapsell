@@ -3,6 +3,7 @@ import { formBody, toResponse } from './helpers/route';
 import { action, loader } from '../app/routes/vender';
 import { loader as oldRegister } from '../app/routes/$lang.auth.register';
 import { getSession } from '../app/services/auth.server';
+import { toResponse } from './helpers/route';
 
 type Handler = (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => unknown;
 const send = async (pairs: Array<[string, string]>, path = '/vender') =>
@@ -74,7 +75,7 @@ describe('«Vendé en Wapsell» (ADR-IDN-008)', () => {
 
   it('loads the rubros and provinces from the API', async () => {
     api.mockResolvedValue(new Response(JSON.stringify({ rubros: { Bebidas: ['Vinoteca'] }, provincias: ['Santa Fe'] }), { status: 200 }));
-    const response = (await (loader as unknown as Handler)({ request: new Request('http://app.test/vender'), params: {}, context: {} })) as Response;
+    const response = toResponse(await (loader as unknown as Handler)({ request: new Request('http://app.test/vender'), params: {}, context: {} }));
     expect(await body(response)).toMatchObject({ catalog: { provincias: ['Santa Fe'] }, google: null });
     expect(api.mock.calls[0][0]).toBe('http://api.test/auth/registro/catalogo');
   });
