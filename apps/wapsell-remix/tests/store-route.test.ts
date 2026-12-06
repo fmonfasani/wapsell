@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionFunctionArgs } from 'react-router';
-import { formBody, ok, runRoute } from './helpers/route';
+import { formBody, ok, runRoute, toResponse } from './helpers/route';
 import { action as storeAction, loader as storeLoader } from '../app/routes/_customer.tienda_.$slug';
 import { action as accountAction, afterSignIn } from '../app/routes/_customer.tienda_.$slug_.cuenta';
 import { action as chatAction } from '../app/routes/_customer.tienda_.$slug_.chat';
@@ -52,7 +52,7 @@ describe('store routes', () => {
 
   type Handler = (args: ActionFunctionArgs) => unknown;
   const post = async (handler: Handler, path: string, pairs: Array<[string, string]>, cookie?: string) =>
-    runRoute(handler, {
+    toResponse(await runRoute(handler, {
       request: new Request(`http://app.test${path}`, {
         method: 'POST',
         body: formBody(pairs),
