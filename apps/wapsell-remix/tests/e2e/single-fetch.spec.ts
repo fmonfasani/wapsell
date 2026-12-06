@@ -43,3 +43,18 @@ test.describe('Single Fetch', () => {
     expect(result.contentType).toBe('text/x-script');
   });
 });
+
+test('serves trailing-slash-aware Single Fetch data URLs', async ({ page }) => {
+  await page.goto('/es/auth/login/');
+
+  const result = await page.evaluate(async () => {
+    const response = await fetch('/registro/_.data');
+    return {
+      status: response.status,
+      contentType: response.headers.get('Content-Type'),
+    };
+  });
+
+  expect(result.status).toBe(200);
+  expect(result.contentType).toContain('text/x-script');
+});
