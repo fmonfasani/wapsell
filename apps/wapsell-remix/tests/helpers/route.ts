@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { ActionFunctionArgs } from 'react-router';
 import { commitSession, getSession } from '../../app/services/auth.server';
 
 export const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -15,12 +16,12 @@ export function formBody(pairs: Array<[string, string]>) {
   return body;
 }
 
-type Handler = (args: any) => any;
+type Handler = (args: ActionFunctionArgs) => unknown;
 
-export async function runRoute(handler: Handler, args: { request: Request; params: Record<string, string>; context: Record<string, never> }): Promise<any> {
+export async function runRoute(handler: Handler, args: { request: Request; params: Record<string, string>; context: Record<string, never> }): Promise<unknown> {
   const url = new URL(args.request.url);
-  const value = await handler({ ...args, url, pattern: url.pathname });
-  if (value && typeof value === 'object' && (value as any).type === 'DataWithResponseInit' && 'data' in value) {
+  const value: unknown = await handler({ ...args, url, pattern: url.pathname } as ActionFunctionArgs);
+  if (value && typeof value === 'object' && 'type' in value && value.type === 'DataWithResponseInit' && 'data' in value) {
     const wrapped = value as { data: unknown; init: ResponseInit | null };
     const init = wrapped.init ?? undefined;
     const status = init?.status ?? 200;
