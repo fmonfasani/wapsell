@@ -3,6 +3,7 @@ import { formBody, ok, sessionCookie, stubApi } from './helpers/route';
 import { loader as layoutLoader } from '../app/routes/_platform';
 import { loader as businessesLoader } from '../app/routes/_platform.$lang.platform-admin.negocios';
 import { loader as businessLoader } from '../app/routes/_platform.$lang.platform-admin.negocios_.$id';
+import { loader as adoptionLoader } from '../app/routes/_platform.$lang.platform-admin.uso';
 import { activityLabel, newBusinessFrom, slugFrom } from '../app/utils/platform';
 import {
   action as newBusinessAction,
@@ -56,6 +57,22 @@ describe('platform routes', () => {
     expect(api.mock.calls[0][0]).toBe(
       'http://api.test/platform-admin/businesses?page=2&search=almac%C3%A9n',
     );
+  });
+
+  it('returns the platform adoption report as plain Single Fetch data', async () => {
+    const report = {
+      negocios: 2,
+      funciones: [
+        { clave: 'catalogo', nombre: 'Catálogo', porcentaje: 50, negocios: 1, periodo: '30 días' },
+      ],
+    };
+    api.mockResolvedValueOnce(ok(report));
+
+    const loaded = await adoptionLoader(await args('/es/platform-admin/uso'));
+
+    expect(loaded).toEqual({ report });
+    expect(loaded).not.toBeInstanceOf(Response);
+    expect(api.mock.calls[0][0]).toBe('http://api.test/platform-admin/adoption');
   });
 
   it('answers 404 for a Business that does not exist', async () => {
