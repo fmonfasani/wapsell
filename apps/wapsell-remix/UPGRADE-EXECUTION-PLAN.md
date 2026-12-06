@@ -164,21 +164,38 @@ The migration is complete only when all are true:
 
 ## 8. Current implementation status and next engineering action
 
-### Stage A — implemented and verified on the migration branch
+### Stage A — complete and integrated into `main`
 
-- `vite.config.ts` configures the Remix Vite plugin, preserves `ignoredRouteFiles` and ESM server output, maps the `~` alias, and pins the dev server to port 3000.
-- Scripts use `remix vite:dev` / `remix vite:build`; production start uses `build/server/index.js`.
-- Vite is `^6.4.6`, compatible with Remix 2.17.5. The lockfile was regenerated with npm.
-- `remix.config.ts` was removed after moving its supported settings.
-- Dockerfile now starts the Vite server build output; Docker build and production-container health validation are now part of the Remix migration GitHub Actions workflow; execution on the updated candidate SHA is pending because Docker is unavailable locally.
-- Server-only imports were separated from client-shared modules in password/auth constants and platform request helpers.
-- React remains 18.3.1, Remix remains 2.17.5 and React Router remains 6.30.4. No future flags have been enabled in this stage.
+- Classic Remix compiler was migrated to Remix Vite while retaining Remix 2.17.5, React 18.3.1 and React Router 6.30.4.
+- Vite 6.4.6 is used because Remix 2.17.5 supports Vite 5/6; Vite 7 remains reserved for the React Router 8 Framework Mode stage.
+- Scripts, production server entry and Docker runtime were updated to the Vite build output. Server-only platform logic and shared auth/password constants were separated to preserve client/server boundaries.
+- The 118 route modules, API contracts, authentication semantics, PWA manifests and service-worker behavior were preserved.
+- PR #8 is merged. On its exact candidate SHA `6e40abea591cb84d89ee42c38660c0bc78728df4`, Remix Quality — Migration #86 passed typecheck, lint, unit tests, production build, Docker image build and production-container smoke. F0 Baseline #82 passed. Local evidence was 81 Vitest files / 574 tests plus development, SSR, health, CSS and PWA HTTP smoke checks.
+- Playwright business E2E was not run at Stage A; the legacy suite contains stale routes and hard-coded credentials. A focused, backend-independent browser test is now being added for lazy route discovery.
 
-Local evidence: clean `npm ci`, typecheck, lint, 81 Vitest files / 574 tests, Vite production build, dev `/api/health` and login route HTTP 200, production SSR homepage and `/api/health` HTTP 200, both PWA manifest paths HTTP 200. GitHub Actions on SHA `6e40abea591cb84d89ee42c38660c0bc78728df4`: Remix typecheck/lint/unit tests/build/Docker build/container smoke all passed; F0 Baseline passed. B4 verification remains in progress. Playwright E2E has not been run.
+### Stage B — Remix v2 future flags integrated into main
 
-### Stage B — first flag enabled
+| Flag | Change | Evidence |
+|---|---|---|
+| `v3_throwAbortReason` | Changes the error thrown for aborted server requests to `request.signal.reason`; no custom error handler branches on the previous message | Included in merged PR #8; exact-head Remix quality/Docker checks passed |
+| `v3_fetcherPersist` | Pending fetchers survive owner unmount until idle; source audit covers route/components/hooks and the implications for mutations and redirects | PR #11 merged; exact-head quality, Jest, lint/typecheck, B3 and B4 passed |
+| `v3_relativeSplatPath` | Changes relative path resolution under multi-segment splat routes | PR #12 merged; audit found one loader-only splat with an absolute redirect; focused redirect tests and exact-head Remix quality, Jest, lint/typecheck, Sonar, B3 and B4 passed |
 
-- `v3_throwAbortReason` is enabled in the Remix Vite plugin configuration as an isolated compatibility change. The application has no custom `handleError` export or custom server error handler in the inspected root/runtime; the existing middleware does not branch on abort error messages. This flag changes the reason thrown for aborted server requests to `request.signal.reason`.
-- Validation for this change is pending on the new commit. Keep the remaining flags separate: `v3_fetcherPersist` requires auditing fetcher unmount/pending behavior; `v3_relativeSplatPath` requires auditing relative links under splat routes; `v3_lazyRouteDiscovery` requires deep-link and client navigation regression coverage; `v3_singleFetch` remains blocked on loader/action response serialization, headers, cookies, redirects and resource-route audit.
+The latest post-merge B4 Verification Infrastructure run on main, `47600192517`, completed successfully: all six enforce/shadow shards and both aggregate API verification jobs passed.
 
-The final target remains React Router 8 + React 19.
+### Current candidate — `v3_lazyRouteDiscovery`
+
+- Candidate branch: `migration/react19-rr8-stage-b-lazy-route-discovery-20261206`.
+- The flag is enabled independently in `vite.config.ts`; the three previously merged flags are unchanged.
+- Static audit found file-based routing only, no custom route-manifest consumer, no route-config file, and no service-worker interception/caching of route manifests or HTML.
+- Added `LAZY-ROUTE-DISCOVERY-AUDIT.md` and a focused Playwright spec that verifies client navigation from login to the recovery route, navigation back, direct deep-link SSR and reload.
+- The Remix migration quality workflow now installs Chromium and runs that focused spec with an ephemeral session secret and a dummy API base URL before Docker validation.
+- Exact-head CI is pending; do not report the new flag as validated until the workflow completes.
+
+### Remaining Stage B work
+
+- `v3_singleFetch` remains separate and blocked on the full loader/action response audit: raw-object serialization, `json()`/`defer()`, status codes, headers, cookies, redirects, streaming and externally consumed resource routes.
+- `v3_routeConfig` is not part of the approved flag sequence; it changes routing conventions and requires a separate route-convention decision.
+- Full multi-browser business E2E remains not run because existing fixtures/specs are stale. The focused Chromium test is not a substitute for that broader suite.
+
+The final target remains **React Router 8 + React 19.2.7+**. React Router 7 remains only the documented migration bridge.
