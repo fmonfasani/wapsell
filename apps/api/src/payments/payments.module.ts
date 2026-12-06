@@ -7,9 +7,10 @@ import { MercadoPagoProviderService } from './providers/mercadopago-provider.ser
 import { PrismaModule } from '../prisma/prisma.module';
 import { BusinessContextModule } from '../business-context/business-context.module';
 import { SalesModule } from '../sales/sales.module';
+import { MercadoPagoModule } from './mercadopago/mercadopago.module';
 
 @Module({
-  imports: [PrismaModule, BusinessContextModule, SalesModule],
+  imports: [PrismaModule, BusinessContextModule, SalesModule, MercadoPagoModule],
   controllers: [PaymentController, PaymentsController],
   providers: [PaymentService, StripeProviderService, MercadoPagoProviderService],
   exports: [PaymentService],
