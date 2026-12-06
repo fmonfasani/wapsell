@@ -47,7 +47,7 @@ jobs:
 
       - name: Install Chromium
         working-directory: apps/wapsell-remix
-        run: npx playwright install --with-deps chromium
+        run: ./node_modules/.bin/playwright install --with-deps chromium
 
       - name: Establish SSH tunnel and verify deployed image revisions
         env:
@@ -61,14 +61,15 @@ jobs:
           [[ -n "$SSH_KEY" && -n "$SSH_HOST" && -n "$SSH_USER" ]] || { echo "::error::Staging SSH secrets are incomplete"; exit 1; }
           [[ "$SSH_PORT" =~ ^[0-9]+$ ]] || { echo "::error::Staging SSH port is invalid"; exit 1; }
           install -d -m 700 ~/.ssh
-          printf '%s\\n' "$SSH_KEY" > ~/.ssh/staging_key
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/staging_key
           chmod 600 ~/.ssh/staging_key
           ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           ssh -i ~/.ssh/staging_key -p "$SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes "$SSH_USER@$SSH_HOST" \
             "set -Eeuo pipefail; for name in wapsell-staging-web wapsell-staging-api; do actual=\$(docker inspect --format='{{ index .Config.Labels \"org.opencontainers.image.revision\" }}' \"\$name\"); echo \"\$name revision=\$actual\"; [[ \"\$actual\" == \"$EXPECTED_SHA\" ]] || { echo '::error::Staging image revision mismatch'; exit 1; }; done"
-          ssh -i ~/.ssh/staging_key -p "$SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes -f -N \
-            -L 18601:127.0.0.1:18601 "$SSH_USER@$SSH_HOST"
-          echo "SSH_TUNNEL_PID=$(pgrep -f 'ssh .*18601:127.0.0.1:18601' | head -n1)" >> "$GITHUB_ENV"
+          ssh -i ~/.ssh/staging_key -p "$SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -N \
+            -L 18601:127.0.0.1:18601 "$SSH_USER@$SSH_HOST" &
+          echo "SSH_TUNNEL_PID=$!" >> "$GITHUB_ENV"
 
       - name: Check staging web health
         run: |
@@ -88,7 +89,7 @@ jobs:
         env:
           STAGING_BASE_URL: http://127.0.0.1:18601
           CI: 'true'
-        run: npx playwright test --config=playwright.staging.config.ts
+        run: ./node_modules/.bin/playwright test --config=playwright.staging.config.ts
 
       - name: Close SSH tunnel
         if: always()
