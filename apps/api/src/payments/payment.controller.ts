@@ -150,8 +150,27 @@ export class PaymentController {
       throw new BadRequestException('Invalid stripe signature');
     }
 
-    const tipo = verification.payload?.type || 'payment.success';
-    return this.dispatchWebhook(tipo, verification.payload);
+    const event = verification.payload;
+    const paymentId = event?.data?.object?.id;
+    const eventId = event?.id;
+    const eventType = event?.type;
+    if (typeof paymentId !== 'string' || typeof eventId !== 'string') {
+      throw new BadRequestException('Invalid Stripe event payload');
+    }
+
+    const tipo =
+      eventType === 'payment_intent.succeeded'
+        ? 'payment.success'
+        : eventType === 'payment_intent.payment_failed'
+          ? 'payment.failed'
+          : null;
+    if (!tipo) {
+      return { success: true, ignored: true, reason: 'unsupported_event_type' };
+    }
+
+    // Stripe signs the complete raw body. Normalize only the fields consumed by
+    // the payment domain: event.id is the idempotency key; object.id is the payment id.
+    return this.dispatchWebhook(tipo, { id: eventId, paymentId, providerEvent: event });
   }
 
   /**
@@ -176,8 +195,20 @@ export class PaymentController {
       throw new BadRequestException('Invalid MercadoPago signature');
     }
 
-    const tipo = payload.action || 'payment.success';
-    return this.dispatchWebhook(tipo, payload);
+    // Mercado Pago's signature authenticates the notification identifier, not
+    // the JSON body/action. Require the signed query id to match the body, then
+    // acknowledge without changing financial state until an authenticated
+    // provider API lookup confirms the payment status.
+    const bodyDataId = payload?.data?.id;
+    if (
+      typeof dataId !== 'string' ||
+      typeof bodyDataId !== 'string' ||
+      bodyDataId.toLowerCase() !== dataId.toLowerCase()
+    ) {
+      throw new BadRequestException('MercadoPago notification id mismatch');
+    }
+
+    return { success: true, received: true, requiresProviderFetch: true };
   }
 
   // The Business comes from the stored record the verified event refers to,
