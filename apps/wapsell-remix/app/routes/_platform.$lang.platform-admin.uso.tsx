@@ -1,5 +1,5 @@
 import { platformRequest } from '~/services/platform.server';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
+import { type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { useLoaderData } from '@remix-run/react';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
@@ -10,7 +10,7 @@ export const meta: MetaFunction = () => [{ title: 'Uso de funciones · Plataform
 /** OR-B4-040 — how many Businesses use each part of Wapsell. */
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  return json({ report: await platformRequest<AdoptionReport>(token, '/adoption') });
+  return { report: await platformRequest<AdoptionReport>(token, '/adoption') };
 }
 
 export default function PlatformAdoption() {

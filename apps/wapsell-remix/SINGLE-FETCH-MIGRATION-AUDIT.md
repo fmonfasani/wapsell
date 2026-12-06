@@ -11,7 +11,7 @@
 
 Reviewed the 118 route modules under `app/routes` and the Remix server/runtime configuration.
 
-- 55 route modules import the `json` helper from `@remix-run/node` after the health resource conversion in this candidate. The remaining wrappers must be migrated incrementally before the next major version.
+- 54 route modules import the `json` helper from `@remix-run/node` after the health resource and platform adoption conversions. The remaining wrappers must be migrated incrementally before the next major version.
 - No `defer()` calls were found in the route modules.
 - No `clientLoader` exports were found. The special Single Fetch split-request behavior for `clientLoader` therefore does not currently apply.
 - No route-level `headers` exports were found. Custom response headers were identified in seven route modules: `app/routes/$lang.auth.activar-mfa.tsx` (MFA `Set-Cookie`), `_business.panel.mensajes_.anteriores.tsx`, `_business.panel.mensajes_.avisos.tsx`, `_business.panel.mensajes_.no-leidos.tsx`, `_customer.explorar_.sugerencias.tsx`, `_customer.tienda_.$slug_.chat_.avisos.tsx`, and `_customer.tienda_.$slug_.envio.tsx` (private/no-store cache policy). Preserve these headers and add explicit merge/contract tests before the v7 Framework Mode transition.
@@ -40,8 +40,8 @@ The reviewed 4xx branches are validation failures or failed API operations; no l
 
 ## Implemented incremental conversions
 
-- The external health resource route now returns a native `Response.json()`, preserving its HTTP resource semantics and payload.
-- `tests/health-resource-route.test.ts` covers status, content type, payload status and timestamp validity.
+- The external health resource route returns a native `Response.json()`, preserving its HTTP resource semantics and payload; `tests/health-resource-route.test.ts` covers status, content type, payload status and timestamp validity.
+- The read-only platform adoption loader (`app/routes/_platform.$lang.platform-admin.uso.tsx`) returns its report as plain data instead of a Remix `json()` wrapper. It has no custom status, headers, cookies or action branch; `tests/platform.test.ts` verifies the report shape and API request.
 - The remaining `json()` wrappers are intentionally not mass-rewritten. Each route family requires classification of plain data returns versus status/header/cookie-sensitive responses.
 
 ## Remaining Stage B work
