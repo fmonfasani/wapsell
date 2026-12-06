@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, postTo, sessionCookie, stubApi, runRoute } from './helpers/route';
+import { formBody, ok, postTo, sessionCookie, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as teamAction, loader as teamLoader } from '../app/routes/_business.panel.equipo';
 import { action as activateAction } from '../app/routes/$lang.auth.activar';
 import { canChangeStatus, invitationState, missingSentence, type TeamMember } from '../app/utils/team';
@@ -50,11 +50,11 @@ describe('Equipo route', () => {
 
   it('tells a role without access that the team is for Owner and admins', async () => {
     api.mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Forbidden' }), { status: 403 }));
-    const response = (await runRoute(teamLoader, {
+    const response = toResponse(await runRoute(teamLoader, {
       request: new Request('http://app.test/panel/equipo', { headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     await expect(response.json()).resolves.toMatchObject({ denied: true });
   });
 
@@ -94,7 +94,7 @@ describe('invitation activation page', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
   const activate = (pairs: Array<[string, string]>) =>
-    runRoute(activateAction, {
+    toResponse(await runRoute(activateAction, {
       request: new Request('http://app.test/es/auth/activar', { method: 'POST', body: formBody(pairs) }),
       params: { lang: 'es' },
       context: {},
