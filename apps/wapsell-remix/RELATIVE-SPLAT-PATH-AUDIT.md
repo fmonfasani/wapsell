@@ -11,8 +11,7 @@ The flag changes how relative paths resolve inside multi-segment splat routes su
 
 References:
 - https://v2.remix.run/docs/start/future-flags/#v3_relativeSplatPath
-- https://v2.remix.run/docs/start/changelog/#v2-15-0
-- https://reactrouter.com/6.21.0/start/ changelog (splat path resolution behavior)
+- https://v2.remix.run/docs/start/changelog/
 
 ## Source inventory and findings
 
