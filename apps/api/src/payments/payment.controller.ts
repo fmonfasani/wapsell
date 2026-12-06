@@ -15,6 +15,7 @@ import { CreatePaymentIntentDto } from './dto/create-payment-intent.dto';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto';
 import { RefundDto } from './dto/refund.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
@@ -130,6 +131,7 @@ export class PaymentController {
    * POST /pagos/webhooks/stripe - Stripe webhook endpoint
    * Signature header: stripe-signature
    */
+  @Public()
   @CanonicalPermission(PROVIDER_WEBHOOK)
   @Post('webhooks/stripe')
   async handleStripeWebhook(@Headers('stripe-signature') signature: string, @Body() payload: any) {
@@ -150,6 +152,7 @@ export class PaymentController {
    * POST /pagos/webhooks/mercadopago - MercadoPago webhook endpoint
    * Signature header: x-signature
    */
+  @Public()
   @CanonicalPermission(PROVIDER_WEBHOOK)
   @Post('webhooks/mercadopago')
   async handleMercadoPagoWebhook(@Headers('x-signature') signature: string, @Body() payload: any) {
@@ -169,9 +172,8 @@ export class PaymentController {
   // The Business comes from the stored record the verified event refers to,
   // never from the request (the former ?empresaId= was caller-controlled). An
   // event about no known record is acknowledged and ignored.
-  // NOTE: these routes are still behind the global JwtAuthGuard. Providers send
-  // no JWT, so real deliveries are rejected until the providers move from the
-  // current mocks to the official SDKs with their real signature schemes.
+  // These routes are public only to the JWT layer. Provider signature verification
+  // remains mandatory above; tenant ownership is resolved from the stored payment/refund.
   private async dispatchWebhook(tipo: string, payload: any) {
     const empresaId = await this.paymentService.resolveWebhookBusiness(tipo, payload);
     if (!empresaId) {
