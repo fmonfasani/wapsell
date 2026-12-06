@@ -17,13 +17,13 @@ describe('password recovery routes', () => {
 
   const recover = async (fields: Record<string, string>) =>
     toResponse(await runRoute(recoverAction, {
-      request: post('http://app.test/es/auth/recuperar', fields),
+      request: await post('http://app.test/es/auth/recuperar', fields),
       params: { lang: 'es' },
       context: {},
     }));
   const reset = async (fields: Record<string, string>) =>
     toResponse(await runRoute(resetAction, {
-      request: post('http://app.test/es/auth/nueva-contrasena', fields),
+      request: await post('http://app.test/es/auth/nueva-contrasena', fields),
       params: { lang: 'es' },
       context: {},
     }));
