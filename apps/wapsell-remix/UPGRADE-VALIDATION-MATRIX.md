@@ -89,7 +89,7 @@ For each flag, record a separate PR/commit and compare behavior before/after:
 
 **Combined:** all five flags enabled on v7 bridge commit `ce18e49a7c02c09d235ce08ea5faf834908be84c`; typecheck, lint, 85 Vitest files / 588 tests, production build and 5/5 focused Chromium E2E passed.
 
-**Disposition:** all applicable compatibility behaviors validated. Middleware is not currently used by route modules; `app/middleware.ts` is unreferenced and will not be wired as part of this upgrade. PR #25 carries the pass-through URL correction and regression tests to the v8 target.
+**Disposition:** all applicable compatibility behaviors validated. `app/middleware.ts` contains an unreferenced custom `authMiddleware`; no route middleware exports/call sites exist, and it remains intentionally unwired. PR #25 merged the pass-through URL correction and regression tests to the v8 target.
 
 ### Stage E — React Router v8 / React 19
 
@@ -202,4 +202,11 @@ The v7 Framework Mode stage is a mandatory intermediate bridge to the requested 
 | Middleware source audit | `app/middleware.ts` exports an unreferenced custom `authMiddleware`; no route `middleware`/`clientMiddleware` exports or call sites exist, so enabling the flag does not wire this legacy function or alter current route contracts |
 | Docker / production deployment | Not run for the isolated v7 compatibility worktree; no deployment performed |
 
-The Stage D follow-up is tracked in [PR #25](https://github.com/fmonfasani/wapsell/pull/25), branch `migration/rr8-stage-d-compat-validation`. It carries the normalized `url.search` redirect handling and regression coverage into the RR8 target branch. PR checks remain the final exact-head CI gate; this isolated local validation is not a substitute for those checks.
+The Stage D follow-up was merged via [PR #25](https://github.com/fmonfasani/wapsell/pull/25) into `main` as `c20a7a47c4a988c871afc375f6691aa075aea363`. It carries the normalized `url.search` redirect handling and regression coverage into the RR8 target.
+
+
+## React Router 8 cross-browser framework smoke (2026-12-06)
+
+On main commit `c20a7a47c4a988c871afc375f6691aa075aea363`, the focused framework E2E suite was run locally with the three Playwright projects enabled: **15/15 passed** (Chromium, Firefox and WebKit), covering lazy route discovery, deep-link reload, client-side Single Fetch, loader cache headers and trailing-slash-aware data URLs.
+
+The migration quality workflow now installs Chromium, Firefox and WebKit and runs these focused route-discovery/Single-Fetch specs in all three projects. This is framework transport/browser compatibility coverage; it does **not** claim the broader business journeys are covered. The legacy multi-browser business E2E suite remains an explicit gap until its stale fixtures/routes/credentials are repaired.

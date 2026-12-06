@@ -57,17 +57,17 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Install Playwright Chromium
-        run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Install Playwright browsers
+        run: ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
 
-      - name: Verify lazy route discovery and Single Fetch in Chromium
+      - name: Verify lazy route discovery and Single Fetch in Chromium, Firefox and WebKit
         shell: bash
         run: |
           set -Eeuo pipefail
           session_secret="$(openssl rand -hex 32)"
           SESSION_SECRET="$session_secret" \
             API_BASE_URL=http://127.0.0.1:3999 \
-            npm run test:e2e -- --project=chromium tests/e2e/route-discovery.spec.ts tests/e2e/single-fetch.spec.ts
+            npm run test:e2e -- --project=chromium --project=firefox --project=webkit tests/e2e/route-discovery.spec.ts tests/e2e/single-fetch.spec.ts
 
       - name: Build production Docker image
         run: docker build --tag wapsell-remix:migration .
