@@ -23,7 +23,7 @@ import { RequirePermission } from '../auth/decorators/require-permission.decorat
 import { ApprovedDossierGuard } from '../dossier/guards/approved-dossier.guard';
 import { BusinessContextService } from '../business-context/business-context.service';
 import { StripeProviderService } from './providers/stripe-provider.service';
-import { MercadoPagoProviderService } from './providers/mercadopago-provider.service';
+import { MercadoPagoCheckoutService } from './mercadopago/mercadopago-checkout.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import {
   CanonicalPermission,
@@ -39,7 +39,7 @@ export class PaymentController {
     private readonly paymentService: PaymentService,
     private readonly businessContext: BusinessContextService,
     private readonly stripeProvider: StripeProviderService,
-    private readonly mpProvider: MercadoPagoProviderService,
+    private readonly mercadoPagoCheckout: MercadoPagoCheckoutService,
   ) {}
 
   private async resolveEmpresaId(user: AuthenticatedUser): Promise<string> {
@@ -183,32 +183,20 @@ export class PaymentController {
   async handleMercadoPagoWebhook(
     @Headers('x-signature') signature: string,
     @Headers('x-request-id') requestId: string,
-    @Query('data.id') dataId: string,
-    @Body() payload: any,
+    @Query() query: Record<string, string | undefined>,
+    @Body() payload: {
+      type?: string;
+      action?: string;
+      user_id?: number | string;
+      data?: { id?: string | number };
+    },
   ) {
-    if (!signature) {
-      throw new BadRequestException('Missing x-signature header');
-    }
-
-    const verification = await this.mpProvider.verifyWebhookSignature(signature, dataId, requestId);
-    if (!verification.valid) {
-      throw new BadRequestException('Invalid MercadoPago signature');
-    }
-
-    // Mercado Pago's signature authenticates the notification identifier, not
-    // the JSON body/action. Require the signed query id to match the body, then
-    // acknowledge without changing financial state until an authenticated
-    // provider API lookup confirms the payment status.
-    const bodyDataId = payload?.data?.id;
-    if (
-      typeof dataId !== 'string' ||
-      typeof bodyDataId !== 'string' ||
-      bodyDataId.toLowerCase() !== dataId.toLowerCase()
-    ) {
-      throw new BadRequestException('MercadoPago notification id mismatch');
-    }
-
-    return { success: true, received: true, requiresProviderFetch: true };
+    return this.mercadoPagoCheckout.handleNotification({
+      signature,
+      requestId,
+      query,
+      body: payload,
+    });
   }
 
   // The Business comes from the stored record the verified event refers to,
