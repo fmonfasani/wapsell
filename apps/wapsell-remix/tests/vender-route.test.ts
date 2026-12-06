@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RouterContextProvider, type LoaderFunctionArgs } from 'react-router';
 import { formBody, toResponse } from './helpers/route';
 import { action, loader } from '../app/routes/vender';
 import { loader as oldRegister } from '../app/routes/$lang.auth.register';
@@ -79,10 +80,14 @@ describe('«Vendé en Wapsell» (ADR-IDN-008)', () => {
   });
 
   it('the old sign-up address sends to /vender, keeping the Google ticket', async () => {
-    const response = (await (oldRegister as unknown as Handler)({
-      request: new Request('http://app.test/es/auth/register?google=abc'),
+    const request = new Request('http://app.test/es/auth/register?google=abc&_routes=auth');
+    const url = new URL('http://app.test/es/auth/register?google=abc');
+    const response = (await (oldRegister as unknown as ((args: LoaderFunctionArgs<Readonly<RouterContextProvider>>) => Response))({
+      request,
       params: { lang: 'es' },
-      context: {},
+      context: new RouterContextProvider(),
+      url,
+      pattern: url.pathname,
     })) as Response;
     expect(response.status).toBe(301);
     expect(response.headers.get('Location')).toBe('/vender?google=abc');
