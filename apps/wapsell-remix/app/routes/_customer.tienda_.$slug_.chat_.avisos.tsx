@@ -1,6 +1,9 @@
 import { json, type ActionFunctionArgs, type LoaderFunctionArgs } from '@remix-run/node';
 import { apiRequest, settle } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 const path = (slug: string) => `/${encodeURIComponent(slug)}/tienda/chat/avisos`;
 
