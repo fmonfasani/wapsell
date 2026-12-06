@@ -91,8 +91,8 @@ export class MercadoPagoProviderService implements IPaymentProvider {
    */
   async verifyWebhookSignature(
     signature: string,
-    dataId: string | undefined,
-    requestId: string | undefined,
+    dataId: any,
+    requestId?: string,
   ) {
     if (!this.webhookToken || !signature || !dataId || !requestId) {
       return { valid: false, payload: null };
