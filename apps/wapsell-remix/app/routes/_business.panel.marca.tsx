@@ -1,10 +1,5 @@
-import {
-  type ActionFunctionArgs,
-  type LoaderFunctionArgs,
-  type MetaFunction,
-} from 'react-router';
-import { data, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction, type ShouldRevalidateFunction } from 'react-router';
-import { parseFormData } from '@remix-run/form-data-parser';
+import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction, type ShouldRevalidateFunction } from 'react-router';
+import { parseFormData } from '@remix-run/form-json-parser';
 import { Form, useActionData, useLoaderData, useNavigation, useRouteLoaderData } from 'react-router';
 import { useState } from 'react';
 import { BrandMark } from '~/components/brand/BrandMark';
@@ -27,14 +22,14 @@ export const handle = { pageHeader: true };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
-  return data(await apiRequest<BrandPanel>(token, '/negocio/marca'));
+  return json(await apiRequest<BrandPanel>(token, '/negocio/marca'));
 }
 
 type ActionResult = { ok: boolean; message: string };
 
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
-  const multipart = (request.headers.get('Content-Type') ?? '').includes('multipart/form-data');
+  const multipart = (request.headers.get('Content-Type') ?? '').includes('multipart/form-json');
   const form = multipart
     ? await parseFormData(request, {
         maxFileSize: LOGO_UPLOAD_MAX_BYTES + 512 * 1024,
@@ -42,7 +37,7 @@ export async function action({ request }: ActionFunctionArgs) {
         maxTotalSize: LOGO_UPLOAD_MAX_BYTES + 1024 * 1024,
       }).catch(() => null)
     : await request.formData();
-  const answer = (ok: boolean, message: string) => data<ActionResult>({ ok, message }, { status: ok ? 200 : 400 });
+  const answer = (ok: boolean, message: string) => json<ActionResult>({ ok, message }, { status: ok ? 200 : 400 });
   if (!form) return answer(false, 'El logo puede pesar hasta 2 MB.');
   const intent = String(form.get('intent') ?? '');
   try {
@@ -93,19 +88,19 @@ export async function action({ request }: ActionFunctionArgs) {
 
 /** Tu marca: the store's colors, its logo (uploaded or a simple generated one) and the receipts. */
 export default function BrandPage() {
-  const data = useLoaderData<typeof loader>();
+  const json = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const layout = useRouteLoaderData<typeof businessLoader>('routes/_business');
   const busy = useNavigation().state !== 'idle';
   const nombre = layout?.user.empresaNombre ?? 'Tu negocio';
 
-  const [paletteId, setPaletteId] = useState(data.paleta.id);
-  const palette = data.opciones.paletas.find((p) => p.id === paletteId) ?? data.paleta;
-  const generated = data.logo?.tipo === 'GENERADO' ? data.logo : null;
-  const [text, setText] = useState(generated?.texto ?? data.opciones.iniciales);
+  const [paletteId, setPaletteId] = useState(json.paleta.id);
+  const palette = json.opciones.paletas.find((p) => p.id === paletteId) ?? json.paleta;
+  const generated = json.logo?.tipo === 'GENERADO' ? json.logo : null;
+  const [text, setText] = useState(generated?.texto ?? json.opciones.iniciales);
   const [shape, setShape] = useState<LogoShape>(generated?.forma ?? 'CIRCULO');
-  const uploadedSrc = data.logo?.tipo === 'IMAGEN' ? panelLogoUrl(data.logo.version) : null;
-  const disabled = !data.puedeEditar || busy;
+  const uploadedSrc = json.logo?.tipo === 'IMAGEN' ? panelLogoUrl(json.logo.version) : null;
+  const disabled = !json.puedeEditar || busy;
 
   return (
     <div className="ws-page">
@@ -121,7 +116,7 @@ export default function BrandPage() {
       {result && (
         <p className={result.ok ? 'ws-notice' : 'ws-alert'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>
       )}
-      {!data.puedeEditar && <p className="ws-meta">Solo el Owner cambia la marca del negocio.</p>}
+      {!json.puedeEditar && <p className="ws-meta">Solo el Owner cambia la marca del negocio.</p>}
 
       <div className="ws-brand">
         <div className="ws-brand__forms">
@@ -132,7 +127,7 @@ export default function BrandPage() {
               <input type="hidden" name="intent" value="palette" />
               <fieldset className="ws-brand__palettes" disabled={disabled}>
                 <legend className="ws-sr-only">Paleta de la tienda</legend>
-                {data.opciones.paletas.map((p) => (
+                {json.opciones.paletas.map((p) => (
                   <label key={p.id} className={`ws-brand__swatch${p.id === paletteId ? ' is-on' : ''}`}>
                     <input
                       type="radio"
@@ -146,8 +141,8 @@ export default function BrandPage() {
                   </label>
                 ))}
               </fieldset>
-              {data.puedeEditar && (
-                <button className="ws-button ws-button--auto" type="submit" disabled={busy || paletteId === data.paleta.id}>
+              {json.puedeEditar && (
+                <button className="ws-button ws-button--auto" type="submit" disabled={busy || paletteId === json.paleta.id}>
                   Usar estos colores
                 </button>
               )}
@@ -158,7 +153,7 @@ export default function BrandPage() {
             <h2 id="brand-logo" className="ws-card__title">Logo</h2>
             <p className="ws-meta">Subí el logo que ya tenés, o armá uno simple con tus iniciales.</p>
 
-            <Form method="post" encType="multipart/form-data" className="ws-brand__row">
+            <Form method="post" encType="multipart/form-json" className="ws-brand__row">
               <input type="hidden" name="intent" value="upload" />
               <label className="ws-field">
                 <span className="ws-field__label">Tu logo (JPG, PNG o WebP, hasta 2 MB)</span>
@@ -166,7 +161,7 @@ export default function BrandPage() {
                   <input type="file" name="archivo" accept="image/jpeg,image/png,image/webp" disabled={disabled} required />
                 </span>
               </label>
-              {data.puedeEditar && (
+              {json.puedeEditar && (
                 <button className="ws-button ws-button--auto" type="submit" disabled={busy}>Subir logo</button>
               )}
             </Form>
@@ -189,7 +184,7 @@ export default function BrandPage() {
                   </span>
                 </label>
                 <div className="ws-brand__shapes" role="radiogroup" aria-label="Forma del logo">
-                  {data.opciones.formas.map((f) => (
+                  {json.opciones.formas.map((f) => (
                     <label key={f} className={`ws-brand__shape${f === shape ? ' is-on' : ''}`}>
                       <input type="radio" name="forma" value={f} checked={f === shape} onChange={() => setShape(f)} />
                       <BrandMark logo={{ tipo: 'GENERADO', texto: text || '?', forma: f }} paleta={palette} nombre={nombre} size={44} />
@@ -198,14 +193,14 @@ export default function BrandPage() {
                   ))}
                 </div>
               </fieldset>
-              {data.puedeEditar && (
+              {json.puedeEditar && (
                 <button className="ws-button ws-button--auto" type="submit" disabled={busy || !text.trim()}>
                   Usar este logo
                 </button>
               )}
             </Form>
 
-            {data.logo && data.puedeEditar && (
+            {json.logo && json.puedeEditar && (
               <Form method="post">
                 <input type="hidden" name="intent" value="remove-logo" />
                 <button className="ws-link" type="submit" disabled={busy}>Sacar el logo</button>
@@ -220,21 +215,21 @@ export default function BrandPage() {
               <input type="hidden" name="intent" value="documents" />
               <fieldset className="ws-settings-fields" disabled={disabled}>
                 <label className="ws-check">
-                  <input type="checkbox" name="logoEnComprobantes" value="true" defaultChecked={data.documentos.logoEnComprobantes} />
+                  <input type="checkbox" name="logoEnComprobantes" value="true" defaultChecked={json.documentos.logoEnComprobantes} />
                   <span><b>Mostrar el logo</b><small>Arriba, junto al nombre del negocio.</small></span>
                 </label>
                 <label className="ws-check">
-                  <input type="checkbox" name="contactoEnComprobantes" value="true" defaultChecked={data.documentos.contactoEnComprobantes} />
+                  <input type="checkbox" name="contactoEnComprobantes" value="true" defaultChecked={json.documentos.contactoEnComprobantes} />
                   <span><b>Mostrar teléfono y dirección</b><small>Los de Ajustes.</small></span>
                 </label>
                 <label className="ws-field">
                   <span className="ws-field__label">Mensaje al pie (opcional)</span>
                   <span className="ws-field__control">
-                    <textarea name="pie" defaultValue={data.documentos.pie} maxLength={FOOTER_MAX} rows={2} placeholder="¡Gracias por tu compra! Cambios dentro de los 10 días con este comprobante." />
+                    <textarea name="pie" defaultValue={json.documentos.pie} maxLength={FOOTER_MAX} rows={2} placeholder="¡Gracias por tu compra! Cambios dentro de los 10 días con este comprobante." />
                   </span>
                 </label>
               </fieldset>
-              {data.puedeEditar && (
+              {json.puedeEditar && (
                 <button className="ws-button ws-button--auto" type="submit" disabled={busy}>Guardar comprobantes</button>
               )}
             </Form>
@@ -247,7 +242,7 @@ export default function BrandPage() {
           <div className="ws-brand__store">
             <div className="ws-brand__store-head">
               <BrandMark
-                logo={uploadedSrc ? data.logo : { tipo: 'GENERADO', texto: text || '?', forma: shape }}
+                logo={uploadedSrc ? json.logo : { tipo: 'GENERADO', texto: text || '?', forma: shape }}
                 paleta={palette}
                 nombre={nombre}
                 src={uploadedSrc}
