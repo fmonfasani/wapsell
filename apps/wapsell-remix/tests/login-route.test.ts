@@ -1,4 +1,4 @@
-import { runRoute } from "./helpers/route";
+import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { action } from '../app/routes/$lang.auth.login';
 import { REMEMBER_ME_MAX_AGE } from '../app/constants/auth';
@@ -11,15 +11,15 @@ describe('Login route action', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  const submit = (fields: Record<string, string>) =>
-    runRoute(action, {
+  const submit = async (fields: Record<string, string>) =>
+    toResponse(await runRoute(action, {
       request: new Request('http://app.test/es/auth/login', {
         method: 'POST',
         body: new URLSearchParams(fields),
       }),
       params: { lang: 'es' },
       context: {},
-    });
+    }));
 
   const apiLogin = () =>
     vi.mocked(fetch).mockResolvedValue(
