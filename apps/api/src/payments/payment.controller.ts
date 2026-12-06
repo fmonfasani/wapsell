@@ -150,7 +150,7 @@ export class PaymentController {
       throw new BadRequestException('Invalid stripe signature');
     }
 
-    const tipo = verification.payload.type || 'payment.success';
+    const tipo = verification.payload?.type || 'payment.success';
     return this.dispatchWebhook(tipo, verification.payload);
   }
 
