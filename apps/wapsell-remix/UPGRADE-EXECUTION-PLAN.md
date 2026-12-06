@@ -87,7 +87,7 @@ Enable one flag per focused change, after reviewing the official migration guide
 
 | Future flag | Isolated validation on v7 | Result |
 |---|---|---|
-| `v8_middleware` | Combined five-flag typecheck, lint, unit tests and build; middleware source audit | Passed in combined validation. No route module exports `middleware`/`clientMiddleware`; no `app/middleware.ts` module is present, so no middleware behavior is activated. |
+| `v8_middleware` | Combined five-flag typecheck, lint, unit tests and build; middleware source audit | Passed in combined validation. `app/middleware.ts` exports a custom `authMiddleware` function but has no imports/call sites; no route module exports `middleware`/`clientMiddleware`. The v8 flag does not automatically wire this legacy function. |
 | `v8_splitRouteModules` | Production build with only this flag enabled; combined route-discovery E2E | Passed. |
 | `v8_viteEnvironmentApi` | Production build with only this flag enabled; combined production build | Passed; combined build confirmed Vite Environment API usage. |
 | `v8_passThroughRequests` | Typecheck, lint and focused legacy-redirect tests with transport query parameters | Passed; 9/9 tests. Four redirect loaders use normalized `url.search`, preserving application query parameters while excluding `_routes`/index transport parameters. |
