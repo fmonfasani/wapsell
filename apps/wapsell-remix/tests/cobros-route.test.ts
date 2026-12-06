@@ -74,11 +74,11 @@ describe('CUIT del negocio (OR-B4-058)', () => {
   it('loads the CUIT next to the Mercado Pago account', async () => {
     api.mockResolvedValueOnce(ok({ available: true, connected: false, mercadoPagoUserId: null, liveMode: null, connectedAt: null }));
     api.mockResolvedValueOnce(ok(cuit('VALIDADO')));
-    const response = (await runRoute(loader, {
+    const response = toResponse(await runRoute(loader, {
       request: new Request('http://app.test/panel/cobros', { headers: { Cookie: await sessionCookie() } }),
       params: {},
       context: {},
-    })) as Response;
+    }));
     const data = await response.json();
     expect(data.cuit.estado).toBe('VALIDADO');
     expect(api.mock.calls[1][0]).toBe('http://api.test/negocio/cuit');
