@@ -19,7 +19,7 @@ describe('sign in with Google', () => {
   });
 
   it('hands the browser to the API', () => {
-    expect(runRoute(start).headers.get('Location')).toBe('https://api.wapsell.com/auth/google');
+    expect((await runRoute(start, at('')) as Response).headers.get('Location')).toBe('https://api.wapsell.com/auth/google');
   });
 
   it('sends an account that needs MFA to the second step, with the ticket on the server', async () => {
