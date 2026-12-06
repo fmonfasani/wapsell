@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { ActionFunctionArgs } from 'react-router';
+import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { commitSession, getSession } from '../../app/services/auth.server';
 
 export const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -16,13 +16,12 @@ export function formBody(pairs: Array<[string, string]>) {
   return body;
 }
 
-type Handler = (args: ActionFunctionArgs) => unknown;
+type Handler = (args: ActionFunctionArgs | LoaderFunctionArgs) => unknown;
 
-export type RouteResponse = Response;
+export type RouteValue = Response | { type: string; data: unknown; init: ResponseInit | null } | Record<string, unknown>;
 
-export async function runRoute(handler: Handler, args: { request: Request; params: Record<string, string>; context: Record<string, never> }): Promise<Response> {
-  const url = new URL(args.request.url);
-  const value: unknown = await handler({ ...args, url, pattern: url.pathname } as ActionFunctionArgs);
+export function toResponse(value: unknown): Response {
+  if (value instanceof Response) return value;
   if (value && typeof value === 'object' && 'type' in value && value.type === 'DataWithResponseInit' && 'data' in value) {
     const wrapped = value as unknown as { data: unknown; init: ResponseInit | null };
     const init = wrapped.init ?? undefined;
@@ -30,8 +29,15 @@ export async function runRoute(handler: Handler, args: { request: Request; param
     if (status === 204 || status === 205 || status === 304) return new Response(null, init);
     return Response.json(wrapped.data, init);
   }
-  if (value instanceof Response) return value;
-  throw new TypeError('Route handler returned an unsupported value.');
+  return Response.json(value);
+}
+
+export type RouteResponse = Response;
+
+export async function runRoute(handler: Handler, args: { request: Request; params: Record<string, string>; context: Record<string, never> }): Promise<unknown> {
+  const url = new URL(args.request.url);
+  const value: unknown = await handler({ ...args, url, pattern: url.pathname } as ActionFunctionArgs);
+  return value;
 }
 
 export async function postTo(handler: Handler, path: string, pairs: Array<[string, string]>) {
@@ -40,7 +46,7 @@ export async function postTo(handler: Handler, path: string, pairs: Array<[strin
     body: formBody(pairs),
     headers: { Cookie: await sessionCookie() },
   });
-  return runRoute(handler, { request, params: { lang: 'es' }, context: {} }) as Promise<Response>;
+  return toResponse(await runRoute(handler, { request, params: { lang: 'es' }, context: {} }));
 }
 
 export function stubApi(role = 'OWNER') {
