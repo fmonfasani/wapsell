@@ -2,6 +2,9 @@ import { json, type LoaderFunctionArgs } from '@remix-run/node';
 import { requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
 import type { Message } from '~/utils/messaging';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 /** Paquete 1 F2 — the page of a conversation before message sequence `antes`. */
 export async function loader({ request }: LoaderFunctionArgs) {

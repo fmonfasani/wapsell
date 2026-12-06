@@ -1,5 +1,8 @@
 import { json, type LoaderFunctionArgs } from '@remix-run/node';
 import { fetchExplorerSuggestions } from '~/services/store.server';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 /**
  * Marketplace, step 3 — suggestions while the customer types in Wapsell's search box (JSON). From

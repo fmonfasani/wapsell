@@ -20,4 +20,24 @@ test.describe('Single Fetch', () => {
     await expect(page.getByRole('heading', { name: /Comprá en tu negocio más cercano/i })).toBeVisible();
     await expect(page.locator('input[name="nombre"]')).toBeVisible();
   });
+
+  test('returns route loader cache headers in a Single Fetch data response', async ({ page }) => {
+    // Delivery quote always emits its cache policy, including when the optional quote API is down.
+    // This isolates the Single Fetch transport contract without relying on a live API or fake
+    // parent/child route nesting: the flat route convention makes these two routes siblings.
+    await page.goto('/es/auth/login');
+
+    const result = await page.evaluate(async () => {
+      const response = await fetch('/tienda/single-fetch-contract/envio.data?lat=-34.6037&lng=-58.3816');
+      return {
+        status: response.status,
+        cacheControl: response.headers.get('Cache-Control'),
+        contentType: response.headers.get('Content-Type'),
+      };
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.cacheControl).toBe('private, max-age=60');
+    expect(result.contentType).toBe('text/x-script');
+  });
 });

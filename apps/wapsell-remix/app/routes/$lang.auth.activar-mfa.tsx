@@ -23,6 +23,9 @@ import { RecoveryCodes } from '~/components/auth/RecoveryCodes';
 import { commitApiSession, commitSession, getSession, sessionFrom } from '~/services/auth.server';
 import { ApiError } from '~/services/api.server';
 import { deviceCookie, mfaPublicPost, sixDigits } from '~/services/mfa.server';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 export const meta: MetaFunction = () => [{ title: 'Activar verificación · Wapsell' }];
 

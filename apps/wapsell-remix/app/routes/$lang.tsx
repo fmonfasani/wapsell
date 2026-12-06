@@ -1,5 +1,8 @@
-import { Outlet, useParams } from '@remix-run/react';
 import type { LoaderFunction } from '@remix-run/node';
+import { Outlet, useParams } from '@remix-run/react';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 export const loader: LoaderFunction = async ({ params }) => {
   const validLocales = ['es', 'en'];

@@ -12,6 +12,7 @@ import {
   shouldRevalidate as deliveryQuoteShouldRevalidate,
 } from '../app/routes/_customer.tienda_.$slug_.envio';
 import { shouldRevalidate as storeShouldRevalidate } from '../app/routes/_customer.tienda_.$slug';
+import { mergeRouteHeaders } from '../app/utils/route-headers.server';
 
 type RouteArgs = {
   request: Request;
@@ -52,6 +53,43 @@ async function invoke(
     context: {},
   }) as Promise<Response>;
 }
+
+describe('Single Fetch header merging', () => {
+  it('preserves parent, loader and action headers including multiple Set-Cookie values', () => {
+    const parentHeaders = new Headers({
+      'X-Parent-Route': 'business',
+      'Cache-Control': 'private, max-age=30',
+    });
+    parentHeaders.append('Set-Cookie', 'parent-session=one; Path=/; HttpOnly');
+
+    const loaderHeaders = new Headers({
+      'Cache-Control': 'no-store',
+      'X-Loader-Route': 'messages',
+    });
+    loaderHeaders.append('Set-Cookie', 'loader-session=two; Path=/; HttpOnly');
+
+    const actionHeaders = new Headers({ 'X-Action-Route': 'messages-action' });
+    actionHeaders.append('Set-Cookie', 'device=three; Path=/; Secure');
+
+    const merged = mergeRouteHeaders({
+      parentHeaders,
+      loaderHeaders,
+      actionHeaders,
+      errorHeaders: new Headers(),
+    } as Parameters<typeof mergeRouteHeaders>[0]);
+
+    const mergedHeaders = new Headers(merged);
+    expect(mergedHeaders.get('X-Parent-Route')).toBe('business');
+    expect(mergedHeaders.get('X-Loader-Route')).toBe('messages');
+    expect(mergedHeaders.get('X-Action-Route')).toBe('messages-action');
+    expect(mergedHeaders.get('Cache-Control')).toBe('no-store');
+    expect((mergedHeaders as Headers & { getSetCookie: () => string[] }).getSetCookie()).toEqual([
+      'parent-session=one; Path=/; HttpOnly',
+      'loader-session=two; Path=/; HttpOnly',
+      'device=three; Path=/; Secure',
+    ]);
+  });
+});
 
 describe('Single Fetch response contracts', () => {
   beforeEach(() => {
