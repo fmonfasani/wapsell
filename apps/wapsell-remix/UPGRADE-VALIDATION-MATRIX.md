@@ -79,7 +79,17 @@ For each flag, record a separate PR/commit and compare behavior before/after:
 
 ### Stage D — v7 v8-compatibility flags
 
-Enable individually and test middleware ordering, route module splitting, Vite environment boundaries, pass-through request behavior and trailing slash data requests. Audit v8 breaking API changes before any source edit.
+| Flag | Focused evidence | Result |
+|---|---|---|
+| `v8_middleware` | Combined five-flag typecheck/lint/unit/build; source audit finds no route middleware exports; `app/middleware.ts` contains an unreferenced custom `authMiddleware` | Pass; no middleware activation |
+| `v8_splitRouteModules` | Production build with flag alone; route-discovery E2E in combined run | Pass |
+| `v8_viteEnvironmentApi` | Production build with flag alone; Vite Environment API confirmed in combined build log | Pass |
+| `v8_passThroughRequests` | Four legacy redirects use normalized `url.search`; transport parameters excluded; typecheck/lint and 9 focused tests | Pass |
+| `v8_trailingSlashAwareDataRequests` | Chromium test for `/registro/_.data`, HTTP 200 and Single Fetch content type; 3/3 Single Fetch E2E | Pass |
+
+**Combined:** all five flags enabled on v7 bridge commit `ce18e49a7c02c09d235ce08ea5faf834908be84c`; typecheck, lint, 85 Vitest files / 588 tests, production build and 5/5 focused Chromium E2E passed.
+
+**Disposition:** all applicable compatibility behaviors validated. Middleware is not currently used by route modules; `app/middleware.ts` is unreferenced and will not be wired as part of this upgrade. PR #25 carries the pass-through URL correction and regression tests to the v8 target.
 
 ### Stage E — React Router v8 / React 19
 
@@ -173,3 +183,23 @@ Existing successful CI runs on the pre-migration baseline prove only that the in
 | Broad multi-browser business E2E | Not run; legacy fixtures/routes/credentials remain a separate task |
 
 The v7 Framework Mode stage is a mandatory intermediate bridge to the requested React Router v8 + React 19 target, not the final migration destination. The initial review of all three custom `shouldRevalidate` implementations is complete; seven custom response-header routes still need explicit `data()`/header-merging regression coverage. Migrate deprecated `json()`/`defer()` response patterns incrementally and adopt the required route configuration without changing the existing public route contract.
+
+
+## Stage D — React Router v7 v8-compatibility verification (2026-12-06)
+
+**Bridge base:** `ce18e49a7c02c09d235ce08ea5faf834908be84c` (PR #20, React Router v7 Framework Mode). Validation was performed in an isolated worktree; the bridge was not merged or deployed again.
+
+**All five official v8 compatibility flags were enabled together** in `react-router.config.ts`: `v8_middleware`, `v8_splitRouteModules`, `v8_viteEnvironmentApi`, `v8_passThroughRequests`, and `v8_trailingSlashAwareDataRequests`.
+
+| Validation | Result |
+|---|---|
+| TypeScript typecheck | Passed |
+| ESLint | Passed |
+| Vitest | 85 files / 588 tests passed |
+| Vite production build (client + SSR) | Passed; Vite Environment API experimental mode reported as expected |
+| Chromium route discovery + Single Fetch | 5/5 passed, including a trailing-slash request to `/registro/_.data` returning HTTP 200 and `text/x-script` |
+| Pass-through redirect regression | 9 focused tests passed across four legacy redirect routes; application query parameters are preserved and router transport parameters are not propagated |
+| Middleware source audit | `app/middleware.ts` exports an unreferenced custom `authMiddleware`; no route `middleware`/`clientMiddleware` exports or call sites exist, so enabling the flag does not wire this legacy function or alter current route contracts |
+| Docker / production deployment | Not run for the isolated v7 compatibility worktree; no deployment performed |
+
+The Stage D follow-up is tracked in [PR #25](https://github.com/fmonfasani/wapsell/pull/25), branch `migration/rr8-stage-d-compat-validation`. It carries the normalized `url.search` redirect handling and regression coverage into the RR8 target branch. PR checks remain the final exact-head CI gate; this isolated local validation is not a substitute for those checks.

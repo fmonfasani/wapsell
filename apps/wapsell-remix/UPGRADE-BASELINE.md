@@ -97,3 +97,34 @@ The approved staged path remains:
 5. React Router 8 + React 19 as the final target.
 
 PR #20 completed the bridge integration only. It did not complete the React 19 / React Router 8 migration.
+
+
+## Latest verified progress — 2026-12-06
+
+- PRs #19, #20, #21, #22 and #24 are merged. Current `main` after the dependency-audit correction is `ed7ca3314bb7f36aa84e42c7ed2d56256699cb0d`.
+- Target frontend packages: React / React DOM `19.2.7`, React Router `8.5.3`, Vite `8.4.1`, Node engine `>=22.22.0`.
+- PR #24 removed the five frontend audit findings without weakening the audit level: local clean install and audit passed with zero vulnerabilities; GitHub's exact-head dependency audit passed. It vendors the upstream fs-routes 8.5.3 distribution with a documented minimatch 11 API compatibility patch and scopes `ws@8.23.1` to `engine.io-client`.
+- PR #24 exact-head gates passed: F0 frontend, Remix quality (including production build, Chromium E2E and Docker image/container smoke), B3 and all six B4 shards plus aggregate API verification.
+- Stage D was subsequently validated in an isolated v7 bridge worktree at `ce18e49a7c02c09d235ce08ea5faf834908be84c`, with targeted isolated validation for split modules, Vite Environment API, pass-through redirects and trailing-slash data requests, followed by full combined validation with all five flags enabled together. See the updated execution plan and validation matrix for per-flag evidence.
+- The Stage D follow-up PR #25 carries normalized pass-through URL handling, focused redirect tests and trailing-slash-aware Single Fetch coverage into the v8 target. It is not yet merged.
+- No production deployment is claimed. The framework upgrade remains distinct from production rollout; root-repository security gates and deployment authorization must be evaluated independently.
+
+
+## Stage D — React Router v7 v8-compatibility verification (2026-12-06)
+
+**Bridge base:** `ce18e49a7c02c09d235ce08ea5faf834908be84c` (PR #20, React Router v7 Framework Mode). Validation was performed in an isolated worktree; the bridge was not merged or deployed again.
+
+**All five official v8 compatibility flags were enabled together** in `react-router.config.ts`: `v8_middleware`, `v8_splitRouteModules`, `v8_viteEnvironmentApi`, `v8_passThroughRequests`, and `v8_trailingSlashAwareDataRequests`.
+
+| Validation | Result |
+|---|---|
+| TypeScript typecheck | Passed |
+| ESLint | Passed |
+| Vitest | 85 files / 588 tests passed |
+| Vite production build (client + SSR) | Passed; Vite Environment API experimental mode reported as expected |
+| Chromium route discovery + Single Fetch | 5/5 passed, including a trailing-slash request to `/registro/_.data` returning HTTP 200 and `text/x-script` |
+| Pass-through redirect regression | 9 focused tests passed across four legacy redirect routes; application query parameters are preserved and router transport parameters are not propagated |
+| Middleware source audit | `app/middleware.ts` exports an unreferenced custom `authMiddleware`; no route `middleware`/`clientMiddleware` exports or call sites exist, so enabling the flag does not wire this legacy function or alter current route contracts |
+| Docker / production deployment | Not run for the isolated v7 compatibility worktree; no deployment performed |
+
+The Stage D follow-up is tracked in [PR #25](https://github.com/fmonfasani/wapsell/pull/25), branch `migration/rr8-stage-d-compat-validation`. It carries the normalized `url.search` redirect handling and regression coverage into the RR8 target branch. PR checks remain the final exact-head CI gate; this isolated local validation is not a substitute for those checks.

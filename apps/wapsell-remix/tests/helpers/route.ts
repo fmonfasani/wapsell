@@ -16,7 +16,8 @@ export function formBody(pairs: Array<[string, string]>) {
   return body;
 }
 
-type Handler = (args: ActionFunctionArgs | LoaderFunctionArgs) => unknown;
+type Context = Readonly<RouterContextProvider>;
+type Handler = (args: ActionFunctionArgs<Context> | LoaderFunctionArgs<Context>) => unknown;
 
 export type RouteValue = Response | { type: string; data: unknown; init: ResponseInit | null } | Record<string, unknown>;
 
