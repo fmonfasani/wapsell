@@ -1,12 +1,14 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { IPaymentProvider } from '../interfaces/payment-provider.interface';
-import * as crypto from 'crypto';
+import * as crypto from 'node:crypto';
 
-// Constant-time comparison of two hex digests; false on any length mismatch.
-function digestsMatch(expected: string, received: string): boolean {
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(received, 'utf8');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+const DEFAULT_TOLERANCE_SECONDS = 300;
+
+function secureHexMatch(expected: string, received: string): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(received)) return false;
+  const expectedBytes = Buffer.from(expected, 'hex');
+  const receivedBytes = Buffer.from(received, 'hex');
+  return expectedBytes.length === receivedBytes.length && crypto.timingSafeEqual(expectedBytes, receivedBytes);
 }
 
 /**
@@ -81,29 +83,40 @@ export class StripeProviderService implements IPaymentProvider {
   }
 
   /**
-   * Verify Stripe webhook signature using HMAC-SHA256
+   * Stripe-Signature verification per Stripe's signed payload format:
+   * HMAC-SHA256(secret, `${timestamp}.${rawBody}`) and a bounded timestamp tolerance.
+   * The raw request bytes are mandatory; parsed JSON must never be re-serialized for verification.
    */
-  async verifyWebhookSignature(signature: string, payload: any) {
-    if (!this.webhookSecret || !signature) {
-      return { valid: false };
+  async verifyWebhookSignature(signature: string, rawBody: Buffer | undefined) {
+    if (!this.webhookSecret || !signature || !Buffer.isBuffer(rawBody)) {
+      return { valid: false, payload: null };
     }
-    try {
-      const payloadString = typeof payload === 'string' ? payload : JSON.stringify(payload);
-      const computedSignature = crypto
-        .createHmac('sha256', this.webhookSecret)
-        .update(payloadString)
-        .digest('hex');
 
-      const isValid = digestsMatch(computedSignature, signature);
-      return {
-        valid: isValid,
-        payload: isValid ? payload : null,
-      };
-    } catch (error) {
-      console.error('Webhook signature verification failed:', error);
-      return {
-        valid: false,
-      };
+    const fields = signature.split(',').map((part) => part.trim().split('=', 2));
+    const timestampValue = fields.find(([key]) => key === 't')?.[1];
+    const signatures = fields.filter(([key]) => key === 'v1').map(([, value]) => value);
+    if (!timestampValue || !/^\\d+$/.test(timestampValue) || signatures.length === 0) {
+      return { valid: false, payload: null };
+    }
+
+    const timestamp = Number(timestampValue);
+    const tolerance = Number(process.env.STRIPE_WEBHOOK_TOLERANCE_SECONDS ?? DEFAULT_TOLERANCE_SECONDS);
+    if (!Number.isSafeInteger(timestamp) || !Number.isFinite(tolerance) || tolerance <= 0) {
+      return { valid: false, payload: null };
+    }
+    if (Math.abs(Math.floor(Date.now() / 1000) - timestamp) > tolerance) {
+      return { valid: false, payload: null };
+    }
+
+    const signedPayload = Buffer.concat([Buffer.from(`${timestampValue}.`, 'utf8'), rawBody]);
+    const expected = crypto.createHmac('sha256', this.webhookSecret).update(signedPayload).digest('hex');
+    const valid = signatures.some((candidate) => secureHexMatch(expected, candidate));
+    if (!valid) return { valid: false, payload: null };
+
+    try {
+      return { valid: true, payload: JSON.parse(rawBody.toString('utf8')) };
+    } catch {
+      return { valid: false, payload: null };
     }
   }
 }
