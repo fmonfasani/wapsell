@@ -204,6 +204,69 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Install Playwright browsers
+        run: ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
+
+      - name: Verify lazy route discovery and Single Fetch in Chromium, Firefox and WebKit
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          session_secret="$(openssl rand -hex 32)"
+          SESSION_SECRET="$session_secret" \
+            API_BASE_URL=http://127.0.0.1:3999 \
+            npm run test:e2e -- --project=chromium --project=firefox --project=webkit tests/e2e/route-discovery.spec.ts tests/e2e/single-fetch.spec.ts
+
+      - name: Build production Docker image
+        run: docker build --tag wapsell-remix:release .
+
+      - name: Smoke test production Docker container
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          container_name="wapsell-remix-release-smoke-${GITHUB_RUN_ID}"
+          session_secret="$(openssl rand -hex 32)"
+          cleanup() {
+            docker rm --force "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach \
+            --name "$container_name" \
+            --publish 127.0.0.1:3000:3000 \
+            --env HOST=0.0.0.0 \
+            --env SESSION_SECRET="$session_secret" \
+            --env API_BASE_URL=http://127.0.0.1:3999 \
+            wapsell-remix:release
+
+          for attempt in $(seq 1 30); do
+            if health_body="$(curl --fail --silent --show-error http://127.0.0.1:3000/api/health)"; then
+              HEALTH_BODY="$health_body" node --input-type=module -e 'const health = JSON.parse(process.env.HEALTH_BODY ?? "{}"); if (health.status !== "ok") process.exit(1);'
+              echo "Production container health endpoint returned valid JSON with status=ok."
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              docker logs "$container_name"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          for attempt in $(seq 1 30); do
+            health_status="$(docker inspect --format='{{.State.Health.Status}}' "$container_name")"
+            if [ "$health_status" = "healthy" ]; then
+              echo "Docker HEALTHCHECK reports healthy."
+              exit 0
+            fi
+            if [ "$health_status" = "unhealthy" ]; then
+              docker logs "$container_name"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          docker logs "$container_name"
+          echo "Container did not become healthy before timeout."
+          exit 1
 
   deploy:
     name: Deploy API and web to Hetzner

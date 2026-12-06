@@ -7,12 +7,14 @@ on:
     paths:
       - "apps/wapsell-remix/**"
       - ".github/workflows/remix-migration-quality.yml"
+      - ".github/workflows/deploy.yml"
   pull_request:
     branches:
       - main
     paths:
       - "apps/wapsell-remix/**"
       - ".github/workflows/remix-migration-quality.yml"
+      - ".github/workflows/deploy.yml"
 
 permissions:
   contents: read
