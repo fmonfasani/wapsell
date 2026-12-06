@@ -1,4 +1,4 @@
-import { runRoute } from "./helpers/route";
+import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { action } from '../app/routes/_business.panel.mercaderia_.precios';
@@ -55,7 +55,7 @@ describe('bulk price action', () => {
     const session = await getSession();
     session.set('jwt', 'jwt-token');
     const cookie = (await commitSession(session)).split(';')[0];
-    return runRoute(action, {
+    return toResponse(await runRoute(action, {
       request: new Request('http://app.test/panel/mercaderia/precios', {
         method: 'POST',
         body: new URLSearchParams(fields),
@@ -63,7 +63,7 @@ describe('bulk price action', () => {
       }),
       params: {},
       context: {},
-    }) as Promise<Response>;
+    }));
   }
 
   beforeEach(() => {
