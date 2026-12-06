@@ -149,10 +149,22 @@ describe('P22 — rechazo automático a los 3 minutos y reembolsos', () => {
     expect(mp.refunds.at(-1)?.key).toBe(`refund-${refund.id}`);
     const pago = await prisma.pago.findUniqueOrThrow({ where: { id: refund.pagoId } });
     expect(pago.estado).toBe('REEMBOLSADO_TOTAL');
-    const notices = await prisma.message.findMany({
-      where: { businessId: shop.id, clientMessageId: { startsWith: `pedido-${order.id}-` } },
-      select: { content: true },
-    });
+    // Refund completion is persisted before its customer notice is posted (best effort).
+    // Poll for both messages instead of asserting against a transient intermediate state.
+    const notices = await eventually(
+      () =>
+        prisma.message.findMany({
+          where: { businessId: shop.id, clientMessageId: { startsWith: `pedido-${order.id}-` } },
+          select: { content: true },
+        }),
+      (messages) => {
+        const texts = messages.map((n) => n.content ?? '');
+        return (
+          texts.some((t) => t.includes('Motivo: El negocio no lo aceptó a tiempo')) &&
+          texts.some((t) => t.startsWith('Te devolvimos $'))
+        );
+      },
+    );
     const texts = notices.map((n) => n.content ?? '');
     expect(texts.some((t) => t.includes('Motivo: El negocio no lo aceptó a tiempo'))).toBe(true);
     expect(texts.some((t) => t.startsWith('Te devolvimos $'))).toBe(true);
