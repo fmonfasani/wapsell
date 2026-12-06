@@ -6,7 +6,10 @@ function secureHexMatch(expected: string, received: string): boolean {
   if (!/^[a-f0-9]{64}$/i.test(received)) return false;
   const expectedBytes = Buffer.from(expected, 'hex');
   const receivedBytes = Buffer.from(received, 'hex');
-  return expectedBytes.length === receivedBytes.length && crypto.timingSafeEqual(expectedBytes, receivedBytes);
+  return (
+    expectedBytes.length === receivedBytes.length &&
+    crypto.timingSafeEqual(expectedBytes, receivedBytes)
+  );
 }
 
 /**
@@ -107,7 +110,10 @@ export class MercadoPagoProviderService implements IPaymentProvider {
 
     const normalizedId = dataId.toLowerCase();
     const manifest = `id:${normalizedId};request-id:${requestId};ts:${timestamp};`;
-    const expected = crypto.createHmac('sha256', this.webhookToken).update(manifest).digest('hex');
+    const expected = crypto
+      .createHmac('sha256', this.webhookToken)
+      .update(manifest)
+      .digest('hex');
     return { valid: secureHexMatch(expected, receivedHash), payload: null };
   }
 }
