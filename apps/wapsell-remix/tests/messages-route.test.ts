@@ -22,7 +22,7 @@ async function cookie() {
   return (await commitSession(session)).split(';')[0];
 }
 async function post(fields: Array<[string, string]>) {
-  return runRoute(action, {
+  return toResponse(await runRoute(action, {
     request: new Request('http://app.test/panel/mensajes', {
       method: 'POST',
       body: new URLSearchParams(fields),
@@ -30,10 +30,10 @@ async function post(fields: Array<[string, string]>) {
     }),
     params: { lang: 'es' },
     context: {},
-  }) as Promise<Response>;
+  }));
 }
 async function load(search = '') {
-  return runRoute(loader, {
+  return toResponse(await runRoute(loader, {
     request: new Request(`http://app.test/panel/mensajes${search}`, { headers: { Cookie: await cookie() } }),
     params: { lang: 'es' },
     context: {},
