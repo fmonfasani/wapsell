@@ -1,11 +1,11 @@
-import { runRoute } from "./helpers/route";
+import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { action as recoverAction } from '../app/routes/$lang.auth.recuperar';
 import { action as resetAction } from '../app/routes/$lang.auth.nueva-contrasena';
 
 // Figma "Recuperar contraseña" → "Revisa tu correo" → "Nueva contraseña", wired to
 // POST /auth/password/forgot and POST /auth/password/reset.
-const post = (url: string, fields: Record<string, string>) =>
+const post = async (url: string, fields: Record<string, string>) =>
   new Request(url, { method: 'POST', body: new URLSearchParams(fields) });
 
 describe('password recovery routes', () => {
@@ -16,13 +16,13 @@ describe('password recovery routes', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const recover = (fields: Record<string, string>) =>
-    runRoute(recoverAction, {
+    toResponse(await runRoute(recoverAction, {
       request: post('http://app.test/es/auth/recuperar', fields),
       params: { lang: 'es' },
       context: {},
     }) as Promise<Response>;
   const reset = (fields: Record<string, string>) =>
-    runRoute(resetAction, {
+    toResponse(await runRoute(resetAction, {
       request: post('http://app.test/es/auth/nueva-contrasena', fields),
       params: { lang: 'es' },
       context: {},
