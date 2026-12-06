@@ -150,9 +150,9 @@ Existing successful CI runs on the pre-migration baseline prove only that the in
 |---|---|
 | Static route/service-worker audit | Completed; 118 file-based route modules, no custom manifest consumer, no manifest caching in service worker |
 | Focused browser regression | Added; client navigation to an undiscovered auth route, return navigation, direct deep link and reload |
-| Chromium installation and CI execution | Added to Remix migration quality workflow; pending exact-head run |
-| Typecheck/lint/unit tests/build/Docker smoke | Pending exact-head run |
-| F0/B3/B4/Sonar/Jest | Pending exact-head run |
+| Chromium installation and CI execution | Passed on exact candidate SHA `a9a629cfe83c9fc069df43f9936b65857f47c3c3`; focused route-discovery specs passed in Chromium |
+| Typecheck/lint/unit tests/build/Docker smoke | Passed on exact candidate SHA; follow-up workflow-only CLI pinning change is under revalidation |
+| F0/B3/B4/Jest | F0, B3, B4 and Jest passed on exact candidate SHA. Sonar Quality Gate failed Security Rating on New Code (required A, reported C); diagnostic workflow separately failed on unauthenticated API 404 and has been corrected to skip when token is unavailable |
 | Broad multi-browser business E2E | Not run; remains a separate integration-fixture task |
 
 This candidate remains unvalidated until the new workflow completes on the exact PR head SHA. A focused Chromium route-discovery pass must not be reported as broad business E2E coverage.
