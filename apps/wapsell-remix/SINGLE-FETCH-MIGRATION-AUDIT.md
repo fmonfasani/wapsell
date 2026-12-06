@@ -30,7 +30,13 @@ Single Fetch changes the transport for client-side loader requests and changes r
 4. Response headers/status must be preserved when multiple loaders/actions contribute to one data response.
 5. External requests to resource routes must remain ordinary HTTP responses; internal Remix data requests may use the Single Fetch streaming format.
 
-The application has many action validation/API error responses using 4xx/5xx statuses. Those paths must be reviewed route-by-route before the React Router v7 conversion; do not assume that the framework's default revalidation behavior is equivalent. The custom `shouldRevalidate` implementations also require individual review.
+The application has three route-level `shouldRevalidate` implementations, all inspected:
+
+- `app/routes/$lang.auth.activar-mfa.tsx`: suppresses revalidation only after a successful MFA action returns recovery `codes`, preserving the session-backed QR/recovery-code flow. Validation/API error results fall through to the framework default.
+- `app/routes/_customer.tienda_.$slug.tsx`: suppresses revalidation for the successful `sync` cart action; order actions use the default. Invalid cart/checkout inputs return 4xx before order placement, and successful order placement returns a 2xx result.
+- `app/routes/_customer.tienda_.$slug_.envio.tsx`: always suppresses loader revalidation because the delivery quote is derived from the request's latitude/longitude and is loaded explicitly by the fetcher.
+
+The reviewed 4xx branches are validation failures or failed API operations; no local follow-on mutation occurs after those branches. Single Fetch's 4xx/5xx no-revalidation default is therefore consistent with these inspected paths. Keep regression coverage for MFA activation, cart synchronization, checkout and delivery quotes in the v7 bridge matrix; do not generalize this finding to uninspected future routes.
 
 ## Implementation in this candidate
 
