@@ -8,7 +8,10 @@ function secureHexMatch(expected: string, received: string): boolean {
   if (!/^[a-f0-9]{64}$/i.test(received)) return false;
   const expectedBytes = Buffer.from(expected, 'hex');
   const receivedBytes = Buffer.from(received, 'hex');
-  return expectedBytes.length === receivedBytes.length && crypto.timingSafeEqual(expectedBytes, receivedBytes);
+  return (
+    expectedBytes.length === receivedBytes.length &&
+    crypto.timingSafeEqual(expectedBytes, receivedBytes)
+  );
 }
 
 /**
@@ -100,7 +103,9 @@ export class StripeProviderService implements IPaymentProvider {
     }
 
     const timestamp = Number(timestampValue);
-    const tolerance = Number(process.env.STRIPE_WEBHOOK_TOLERANCE_SECONDS ?? DEFAULT_TOLERANCE_SECONDS);
+    const tolerance = Number(
+      process.env.STRIPE_WEBHOOK_TOLERANCE_SECONDS ?? DEFAULT_TOLERANCE_SECONDS,
+    );
     if (!Number.isSafeInteger(timestamp) || !Number.isFinite(tolerance) || tolerance <= 0) {
       return { valid: false, payload: null };
     }
@@ -109,7 +114,10 @@ export class StripeProviderService implements IPaymentProvider {
     }
 
     const signedPayload = Buffer.concat([Buffer.from(`${timestampValue}.`, 'utf8'), rawBody]);
-    const expected = crypto.createHmac('sha256', this.webhookSecret).update(signedPayload).digest('hex');
+    const expected = crypto
+      .createHmac('sha256', this.webhookSecret)
+      .update(signedPayload)
+      .digest('hex');
     const valid = signatures.some((candidate) => secureHexMatch(expected, candidate));
     if (!valid) return { valid: false, payload: null };
 
