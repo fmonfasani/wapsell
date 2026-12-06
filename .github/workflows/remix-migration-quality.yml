@@ -60,14 +60,14 @@ jobs:
       - name: Install Playwright Chromium
         run: ./node_modules/.bin/playwright install --with-deps chromium
 
-      - name: Verify lazy route discovery in Chromium
+      - name: Verify lazy route discovery and Single Fetch in Chromium
         shell: bash
         run: |
           set -Eeuo pipefail
           session_secret="$(openssl rand -hex 32)"
           SESSION_SECRET="$session_secret" \
             API_BASE_URL=http://127.0.0.1:3999 \
-            npm run test:e2e -- --project=chromium tests/e2e/route-discovery.spec.ts
+            npm run test:e2e -- --project=chromium tests/e2e/route-discovery.spec.ts tests/e2e/single-fetch.spec.ts
 
       - name: Build production Docker image
         run: docker build --tag wapsell-remix:migration .
@@ -92,8 +92,9 @@ jobs:
             wapsell-remix:migration
 
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:3000/api/health >/dev/null; then
-              echo "Production container health endpoint returned HTTP 200."
+            if health_body="$(curl --fail --silent --show-error http://127.0.0.1:3000/api/health)"; then
+              HEALTH_BODY="$health_body" node --input-type=module -e 'const health = JSON.parse(process.env.HEALTH_BODY ?? "{}"); if (health.status !== "ok") process.exit(1);'
+              echo "Production container health endpoint returned valid JSON with status=ok."
               break
             fi
             if [ "$attempt" -eq 30 ]; then
