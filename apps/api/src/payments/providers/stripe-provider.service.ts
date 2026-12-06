@@ -98,7 +98,7 @@ export class StripeProviderService implements IPaymentProvider {
     const fields = signature.split(',').map((part) => part.trim().split('=', 2));
     const timestampValue = fields.find(([key]) => key === 't')?.[1];
     const signatures = fields.filter(([key]) => key === 'v1').map(([, value]) => value);
-    if (!timestampValue || !/^\\d+$/.test(timestampValue) || signatures.length === 0) {
+    if (!timestampValue || !/^\d+$/.test(timestampValue) || signatures.length === 0) {
       return { valid: false, payload: null };
     }
 
