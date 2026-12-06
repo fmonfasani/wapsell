@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, stubApi, runRoute } from './helpers/route';
+import { formBody, ok, stubApi, runRoute, toResponse } from './helpers/route';
 import { action as loginAction } from '../app/routes/$lang.auth.login';
 import {
   action as verifyAction,
@@ -34,7 +34,7 @@ describe('second factor at sign-in', () => {
 
   it('sends an Owner from the password to enrolling, keeping the ticket on the server', async () => {
     api.mockResolvedValueOnce(ok({ mfa: 'activar', ticket: 't-1' }));
-    const res = (await runRoute(loginAction, {
+    const res = toResponse(await runRoute(loginAction, {
       request: post('/es/auth/login?redirectTo=%2Fpanel%2Fcaja', [
         ['email', 'a@b.co'],
         ['password', 'x'],
@@ -42,7 +42,7 @@ describe('second factor at sign-in', () => {
       ]),
       params: { lang: 'es' },
       context: {},
-    })) as Response;
+    }));
     expect(res.status).toBe(302);
     expect(res.headers.get('Location')).toBe('/es/auth/activar-mfa');
     const session = await getSession(res.headers.get('Set-Cookie'));
