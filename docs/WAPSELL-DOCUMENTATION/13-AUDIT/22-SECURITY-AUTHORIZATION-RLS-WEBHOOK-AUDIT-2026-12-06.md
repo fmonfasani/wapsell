@@ -174,3 +174,19 @@ Further review identified a critical distinction between provider signature veri
 This means Mercado Pago notifications are signature-validated and safely acknowledged, but **automatic Mercado Pago payment-state synchronization is intentionally not enabled yet**. Implementing it requires a real provider API client using the correct business credential and a reconciliation flow; the current provider operations are still mocks.
 
 Validation remains pending CI completion and provider sandbox testing.
+
+
+## 10. Mercado Pago route consolidation — use the existing real checkout integration
+
+Repository inspection found that Wapsell already has a separate, more complete Mercado Pago integration under `apps/api/src/payments/mercadopago/`:
+- Per-Business OAuth connections with encrypted access/refresh tokens (`MercadoPagoAccountService`).
+- Real provider payment lookup using the connected Business token.
+- Collector ID, external reference, Business/order ownership, amount and payment status checks.
+- Idempotent payment recording with serializable transaction retry.
+- Existing integration coverage in `p11-5-mercadopago-checkout.integration-spec.ts`.
+
+The generic `/pagos/webhooks/mercadopago` controller had been a competing partial implementation. It has now been consolidated to delegate to the existing `MercadoPagoCheckoutService.handleNotification`; `PaymentsModule` imports `MercadoPagoModule`. Thus both the established `/cobros/mercadopago/webhook` and generic payment webhook entry point use the same provider lookup and persistence logic instead of an acknowledgement-only path.
+
+The notification handler was also hardened: `data.id` must come from the signed query string; it cannot fall back to an unsigned JSON body value. If the body includes `data.id`, it must match the signed query identifier. Added integration cases for missing signed query IDs and body/query mismatch.
+
+This supersedes the earlier statement that Mercado Pago reconciliation still needed to be designed from scratch. The canonical reconciliation path already existed; the work here wires the generic controller to it and closes the unsigned-ID fallback.
