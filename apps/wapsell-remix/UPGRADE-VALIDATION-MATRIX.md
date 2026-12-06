@@ -144,15 +144,29 @@ Existing successful CI runs on the pre-migration baseline prove only that the in
 | `v3_fetcherPersist` | #11 | Exact-head quality, Jest, lint/typecheck, B3 and B4 passed; source audit records fetcher lifecycle risks |
 | `v3_relativeSplatPath` | #12 | Focused legacy-dashboard redirect tests and exact-head Remix quality, Jest, lint/typecheck, Sonar, B3 and B4 passed |
 
-### Current candidate — `v3_lazyRouteDiscovery`
+### Stage B — merged Remix v2 future flags
+
+| Flag | PR | Exact-head evidence |
+|---|---:|---|
+| `v3_throwAbortReason` | #8 | Remix quality and Docker build/container smoke passed |
+| `v3_fetcherPersist` | #11 | Quality, Jest, lint/typecheck, B3 and B4 passed |
+| `v3_relativeSplatPath` | #12 | Focused redirect regression plus quality, Jest, lint/typecheck, Sonar, B3 and B4 passed |
+| `v3_lazyRouteDiscovery` | #13 | 27/27 exact-head checks passed on `8c7cae718b0d9da03f4d5d4e858606850d69b8a7`; merged as `b89f292150d4e51163fb13ed9dd90520c8d93bcd` |
+
+### Current candidate — `v3_singleFetch`
 
 | Check | Candidate result |
 |---|---|
-| Static route/service-worker audit | Completed; 118 file-based route modules, no custom manifest consumer, no manifest caching in service worker |
-| Focused browser regression | Added; client navigation to an undiscovered auth route, return navigation, direct deep link and reload |
-| Chromium installation and CI execution | Passed on exact candidate SHA `a9a629cfe83c9fc069df43f9936b65857f47c3c3`; focused route-discovery specs passed in Chromium |
-| Typecheck/lint/unit tests/build/Docker smoke | Passed on exact candidate SHA; follow-up workflow-only CLI pinning change is under revalidation |
-| F0/B3/B4/Jest | F0, B3, B4 and Jest passed on exact candidate SHA. Sonar Quality Gate failed Security Rating on New Code (required A, reported C); diagnostic workflow separately failed on unauthenticated API 404 and has been corrected to skip when token is unavailable |
-| Broad multi-browser business E2E | Not run; remains a separate integration-fixture task |
+| Route inventory | 118 route modules reviewed |
+| `json()` usage | 56 route modules import the Remix `json` helper; wrappers remain temporarily for Remix v2 compatibility |
+| `defer()` usage | None found in route modules |
+| `clientLoader` | None found |
+| Route-level `headers` exports | None found; response-header merging needs explicit review before v7 |
+| Resource routes | `/api/health` JSON and `/api/stream` SSE contracts identified for preservation |
+| Type augmentation | Added under `app/types/single-fetch.d.ts`, included by `tsconfig.json` |
+| Browser regression | Added focused Chromium test for client-side `.data` navigation and loader data |
+| Container smoke | Extended to validate `/api/health` JSON payload |
+| Exact-head CI | Pending; do not count as passed until every required check completes on the candidate SHA |
+| Broad multi-browser business E2E | Not run; legacy fixtures/routes/credentials remain a separate task |
 
-This candidate remains unvalidated until the new workflow completes on the exact PR head SHA. A focused Chromium route-discovery pass must not be reported as broad business E2E coverage.
+The v7 Framework Mode stage is a mandatory intermediate bridge to the requested React Router v8 + React 19 target, not the final migration destination. Before v7, complete the Single Fetch action revalidation/header review, migrate deprecated `json()`/ `defer()` response patterns incrementally, and adopt the required route configuration without changing the existing public route contract.
