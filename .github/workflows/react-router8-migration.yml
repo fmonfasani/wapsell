@@ -37,7 +37,7 @@ jobs:
           cache: npm
           cache-dependency-path: apps/wapsell-remix/package-lock.json
       - name: Regenerate lockfile for approved framework versions
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: rm -f package-lock.json && npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Migrate framework package imports
