@@ -1,7 +1,7 @@
 import { Outlet } from '@remix-run/react';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 export const headers = mergeRouteHeaders;
-import { mergeRouteHeaders } from '~/utils/route-headers.server';
 
 /**
  * Customer Experience Layout
