@@ -3,8 +3,6 @@ import { formBody, toResponse } from './helpers/route';
 import { action, loader } from '../app/routes/vender';
 import { loader as oldRegister } from '../app/routes/$lang.auth.register';
 import { getSession } from '../app/services/auth.server';
-import { toResponse } from './helpers/route';
-
 type Handler = (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => unknown;
 const send = async (pairs: Array<[string, string]>, path = '/vender') =>
   toResponse(await (action as unknown as Handler)({
