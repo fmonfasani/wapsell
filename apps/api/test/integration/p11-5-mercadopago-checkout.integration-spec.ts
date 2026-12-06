@@ -282,6 +282,34 @@ describe('P11-5 — paying a confirmed order with Mercado Pago', () => {
     expect(await pagos()).toHaveLength(0);
   });
 
+  it('requires data.id in the signed query and rejects a body/query identifier mismatch', async () => {
+    const requestId = randomUUID();
+    const ts = String(Date.now());
+    const signatureWithoutId = createHmac('sha256', webhookSecret)
+      .update(`request-id:${requestId};ts:${ts};`)
+      .digest('hex');
+    await request(BASE)
+      .post('/cobros/mercadopago/webhook?type=payment')
+      .set('x-signature', `ts=${ts},v1=${signatureWithoutId}`)
+      .set('x-request-id', requestId)
+      .send({ type: 'payment', user_id: MP_USER, data: { id: '5001' } })
+      .expect(401);
+
+    const signedId = '5001';
+    const mismatchRequestId = randomUUID();
+    const mismatchTs = String(Date.now());
+    const mismatchManifest = `id:${signedId};request-id:${mismatchRequestId};ts:${mismatchTs};`;
+    const mismatchSignature = createHmac('sha256', webhookSecret)
+      .update(mismatchManifest)
+      .digest('hex');
+    await request(BASE)
+      .post(`/cobros/mercadopago/webhook?data.id=${signedId}&type=payment`)
+      .set('x-signature', `ts=${mismatchTs},v1=${mismatchSignature}`)
+      .set('x-request-id', mismatchRequestId)
+      .send({ type: 'payment', user_id: MP_USER, data: { id: '9999' } })
+      .expect(401);
+  });
+
   it('records the payment from Mercado Pago’s data, once, and follows its status', async () => {
     payments.set('5001', {
       id: 5001,
