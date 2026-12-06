@@ -93,7 +93,7 @@ export async function action({ request }: ActionFunctionArgs) {
       });
     }
     if (intent === 'mfa-confirm') {
-      const data = await apiRequest<{ accessToken: string; codigosRecuperacion: string[] }>(
+      const mfaResult = await apiRequest<{ accessToken: string; codigosRecuperacion: string[] }>(
         token,
         '/auth/mfa/confirmar',
         {
@@ -103,19 +103,19 @@ export async function action({ request }: ActionFunctionArgs) {
       );
       // The new session already passed the second factor (the old one stops working).
       const session = await getSession(request.headers.get('Cookie'));
-      session.set('jwt', data.accessToken);
+      session.set('jwt', mfaResult.accessToken);
       return data(
         {
           intent,
           ok: true,
           message: 'Listo, la verificación en dos pasos quedó activa.',
-          codes: data.codigosRecuperacion,
+          codes: mfaResult.codigosRecuperacion,
         },
         { headers: { 'Set-Cookie': await commitSession(session) } },
       );
     }
     if (intent === 'mfa-codes') {
-      const data = await apiRequest<{ codigosRecuperacion: string[] }>(token, '/auth/mfa/codigos', {
+      const codesResult = await apiRequest<{ codigosRecuperacion: string[] }>(token, '/auth/mfa/codigos', {
         method: 'POST',
         body: JSON.stringify({ codigo: code }),
       });
@@ -123,7 +123,7 @@ export async function action({ request }: ActionFunctionArgs) {
         intent,
         ok: true,
         message: 'Estos son tus códigos nuevos; los anteriores ya no sirven.',
-        codes: data.codigosRecuperacion,
+        codes: codesResult.codigosRecuperacion,
       });
     }
     if (intent === 'mfa-off') {
