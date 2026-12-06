@@ -1,3 +1,4 @@
+import { platformRequest } from '~/services/platform.server';
 import {
   json,
   type ActionFunctionArgs,
@@ -16,7 +17,7 @@ import { useState } from 'react';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
-import { newBusinessFrom, platformRequest, slugFrom } from '~/utils/platform';
+import { newBusinessFrom, slugFrom } from '~/utils/platform';
 
 export const meta: MetaFunction = () => [{ title: 'Nuevo negocio · Plataforma · Wapsell' }];
 

@@ -1,8 +1,8 @@
 # Wapsell — Plan de modernización del ERP Web y Android
 
-**Versión:** 0.1  
-**Estado:** APROBADO POR EL OWNER — 2026-12-04  
-**Fecha:** 2026-12-04  
+**Versión:** 0.2  
+**Estado:** APROBADO POR EL OWNER — 2026-12-05  
+**Fecha:** 2026-12-05  
 **Rama objetivo:** `migration/full-otrarondamas`  
 **Baseline importado:** `3ca0f5ab4f689a483c0f4107b13cf64ba4245149`  
 **Repositorio de origen:** `fmonfasani/otrarondamas` — `c07f1097d8f188ae2c811c41f15de4ceeeb6306b`
@@ -46,11 +46,13 @@ El snapshot importado contiene 2.744 paths en el árbol Git. La inspección iden
 
 ### 4.1 Web y frontend
 
-- Mantener Remix como baseline hasta completar auditoría de compatibilidad, rutas, loaders/actions, SSR, sesiones, dependencias y pruebas.
-- Evaluar la ruta de evolución soportada por Remix/React Router y su coste real. No iniciar una migración de router ni actualizar React mayor sin un spike verificable.
-- Mantener TypeScript estricto y reutilizar TanStack Query, Zod y los paquetes existentes.
-- Evitar sumar librerías que dupliquen capacidades actuales.
-- Separar cambios de tooling de cambios funcionales.
+- **Destino aprobado:** migrar el frontend ERP desde Remix v2 a **React 19 + React Router 8.x (Framework Mode)**. Esta es la dirección tecnológica objetivo, no una alternativa pendiente de decisión.
+- Ejecutar la migración después de cerrar el baseline reproducible (G0) y estabilizar los bloqueos críticos de Fase 1. Preparar un spike/branch técnico para validar compatibilidad antes de integrar el cambio estructural.
+- Auditar y migrar rutas, loaders/actions, SSR, sesiones, cookies, manejo de errores, navegación, formularios, hidratación y adaptadores de despliegue según la guía oficial de migración desde Remix v2.
+- Alinear React DOM, Vite, Node.js, TypeScript y plugins con las versiones soportadas por React Router 8.x. Resolver peer dependencies y lockfiles de forma explícita; no fijar versiones incompatibles ni hacer upgrades masivos ajenos al objetivo.
+- Mantener TypeScript estricto y reutilizar TanStack Query, Zod y los paquetes existentes cuando sean compatibles.
+- Evitar sumar librerías que dupliquen capacidades actuales. Separar cambios de tooling de cambios funcionales.
+- No migrar a Next.js ni reescribir el frontend desde cero.
 
 ### 4.2 PWA y Android
 
@@ -103,6 +105,16 @@ El snapshot importado contiene 2.744 paths en el árbol Git. La inspección iden
 - Verificar accesibilidad, responsive y manejo de errores.
 
 **Gate G1:** build, typecheck, lint y suite relevante en verde; sin cambios de contrato no aprobados.
+
+### Fase 1.5 — Migración de framework frontend (decisión aprobada)
+
+- Migrar Remix v2 a React Router 8.x Framework Mode y React 19.
+- Actualizar Node.js, Vite, React DOM, TypeScript y adaptadores únicamente hasta versiones compatibles requeridas.
+- Migrar configuración de rutas, SSR, loaders/actions, sesiones, cookies, errores y build/deploy.
+- Ejecutar pruebas de paridad funcional y regresión sobre login/MFA, selección de Business, ventas, caja, inventario, pedidos, pagos y devoluciones.
+- Mantener intactos backend NestJS, contratos API, Prisma y schema PostgreSQL.
+
+**Gate G1.5:** build, typecheck, lint, tests y E2E críticos en verde sobre React 19 + React Router 8; SSR y sesiones verificados; sin cambios de contrato ni regresiones de autorización.
 
 ### Fase 2 — PWA ERP robusta
 
@@ -158,11 +170,12 @@ Fuera de ejecución automática. Requiere autorización expresa del Owner.
 
 1. Seguridad, integridad de datos y autenticación.
 2. Build/typecheck/lint/tests reproducibles.
-3. Ventas, caja, inventario, pedidos, pagos y devoluciones.
-4. PWA ERP y responsive móvil.
-5. Offline read-only.
-6. TWA Android.
-7. Optimización y mejoras no bloqueantes.
+3. Estabilización de flujos críticos y autenticación.
+4. Migración aprobada a React 19 + React Router 8.x.
+5. PWA ERP y responsive móvil.
+6. Offline read-only.
+7. TWA Android.
+8. Optimización y mejoras no bloqueantes.
 
 ## 7. Exclusiones explícitas
 
@@ -201,19 +214,19 @@ Fuera de ejecución automática. Requiere autorización expresa del Owner.
 
 ## 10. Aprobación del Owner
 
-El Owner aprobó el plan v0.1 el 2026-12-04 y autorizó la ejecución de las Fases 0 y 1 en `migration/full-otrarondamas`, manteniendo vigentes las exclusiones y gates definidos en este documento.
+El Owner aprobó el plan v0.1 el 2026-12-04 y autorizó las Fases 0 y 1. El 2026-12-05 aprobó explícitamente actualizar el objetivo del frontend a **React 19 + React Router 8.x (Framework Mode)** e incorporar una fase de migración dedicada, condicionada al cierre del baseline y la estabilización de los bloqueos críticos.
 
-Decisiones aprobadas: ERP Android completo mediante PWA + TWA; estabilización de Remix antes de cualquier migración mayor; offline de solo lectura; preservación de backend, contratos y schema durante el bloque inicial; `main` y producción sin cambios hasta autorización expresa de cutover.
+Decisiones aprobadas: ERP Android completo mediante PWA + TWA; React 19 + React Router 8.x como destino del frontend ERP; migración planificada desde Remix v2 mediante una fase controlada; offline de solo lectura; preservación de backend, contratos y schema; `main` y producción sin cambios hasta autorización expresa de cutover.
 
 ## 11. Aprobaciones solicitadas al Owner
 
 Las decisiones de alcance de Fases 0 y 1 ya fueron aprobadas. Cualquier cambio de arquitectura, contrato, schema o cutover seguirá requiriendo aprobación específica:
 
 1. **Estrategia Android:** ERP completo como PWA + TWA; conservar React Native para su alcance actual.
-2. **Evolución frontend:** estabilizar Remix y evaluar migración/upgrade con spike; no reescritura inmediata.
+2. **Frontend:** React 19 + React Router 8.x Framework Mode como destino aprobado; migración controlada desde Remix v2 después de G0 y estabilización crítica de F1.
 3. **Offline:** solo lectura, datos previamente consultados, sin mutaciones ni colas.
-4. **Backend y datos:** preservar contratos y schema durante Fases 0–3.
+4. **Backend y datos:** preservar contratos y schema durante la modernización inicial.
 5. **Gobierno:** trabajar en `migration/full-otrarondamas`; no tocar `main`, producción ni ejecutar cutover sin autorización específica.
-6. **Alcance:** autorizar Fases 0 y 1 después de aprobar este plan; las fases posteriores mantienen sus gates de aceptación.
+6. **Gates:** Fases 0 y 1 mantienen su aprobación previa; la nueva Fase 1.5 queda aprobada en cuanto a objetivo y alcance, su ejecución debe respetar G0/G1 y G1.5.
 
-**Estado final del documento:** aprobado para ejecutar Fases 0 y 1. La aprobación no equivale a aprobar cambios destructivos, migraciones de datos ni despliegues productivos.
+**Estado final del documento:** aprobado para ejecutar Fases 0, 1 y la migración de frontend descrita en Fase 1.5, sujeta a sus gates. La aprobación no equivale a aprobar cambios destructivos, migraciones de datos ni despliegues productivos.

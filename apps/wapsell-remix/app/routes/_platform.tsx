@@ -1,7 +1,8 @@
+import { platformRequest } from '~/services/platform.server';
 import { Outlet, isRouteErrorResponse, useRouteError } from '@remix-run/react';
 import { json, type LoaderFunctionArgs } from '@remix-run/node';
 import { requireAuth } from '~/services/auth.server';
-import { platformRequest } from '~/utils/platform';
+
 
 /**
  * Wapsell platform administration area (OR-B4-020). Signed-in only, and only for the

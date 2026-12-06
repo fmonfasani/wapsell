@@ -1,8 +1,9 @@
+import { platformRequest } from '~/services/platform.server';
 import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { useLoaderData } from '@remix-run/react';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
-import { numberText, platformRequest, type AdoptionReport } from '~/utils/platform';
+import { numberText, type AdoptionReport } from '~/utils/platform';
 
 export const meta: MetaFunction = () => [{ title: 'Uso de funciones · Plataforma · Wapsell' }];
 

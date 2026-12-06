@@ -1,8 +1,9 @@
+import { platformRequest } from '~/services/platform.server';
 import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Link, useLoaderData, useParams } from '@remix-run/react';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
-import { AUDIT_ACTIONS, numberText, platformRequest, type PlatformAudit } from '~/utils/platform';
+import { AUDIT_ACTIONS, numberText, type PlatformAudit } from '~/utils/platform';
 
 export const meta: MetaFunction = () => [{ title: 'Auditoría · Plataforma · Wapsell' }];
 

@@ -1,7 +1,5 @@
 import { getApiBaseUrl } from './api.server';
-
-export const SERVICE_UNAVAILABLE = 'No pudimos conectarnos. Intenta de nuevo en unos minutos.';
-export const INVALID_LINK = 'El enlace no es válido o ya venció. Pide uno nuevo.';
+import { INVALID_LINK, SERVICE_UNAVAILABLE } from '../constants/password';
 
 /** POST /auth/password/forgot — the API answers the same whether the account exists or not. */
 export async function requestPasswordReset(email: string): Promise<{ ok: true } | { error: string }> {

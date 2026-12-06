@@ -1,10 +1,11 @@
+import { platformRequest } from '~/services/platform.server';
 import { useEffect } from 'react';
 import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
 import { Link, useLoaderData, useParams, useRevalidator } from '@remix-run/react';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { LineChart } from '~/components/platform/LineChart';
-import { numberText, platformRequest } from '~/utils/platform';
+import { numberText } from '~/utils/platform';
 import {
   LIGHTS,
   LIGHT_WORDS,

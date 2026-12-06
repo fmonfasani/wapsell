@@ -1,3 +1,4 @@
+import { platformRequest } from '~/services/platform.server';
 import {
   json,
   type ActionFunctionArgs,
@@ -15,7 +16,7 @@ import {
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
-import { platformRequest } from '~/utils/platform';
+
 import { formatDateTime } from '~/utils/format';
 import {
   PEDIDO_ESTADOS,
