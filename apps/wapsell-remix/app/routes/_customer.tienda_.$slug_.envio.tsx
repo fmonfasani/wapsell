@@ -1,6 +1,9 @@
 import { json, type LoaderFunctionArgs } from '@remix-run/node';
 import { fetchDeliveryQuote } from '~/services/store.server';
 import { parsePoint } from '~/utils/map';
+import { mergeRouteHeaders } from '~/utils/route-headers.server';
+
+export const headers = mergeRouteHeaders;
 
 /** The fee depends only on the pin: saving an address elsewhere never asks for it again. */
 export const shouldRevalidate = () => false;
