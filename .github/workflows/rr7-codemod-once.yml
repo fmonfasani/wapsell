@@ -44,7 +44,12 @@ jobs:
         working-directory: apps/wapsell-remix
         shell: bash
         run: |
-          mapfile -t source_files < <(find app tests -type f | grep -E '\\.(ts|tsx|js|jsx)')
+          mapfile -t source_files < <(
+            find app tests -type f -name '*.ts' -print
+            find app tests -type f -name '*.tsx' -print
+            find app tests -type f -name '*.js' -print
+            find app tests -type f -name '*.jsx' -print
+          )
           npx --yes jscodeshift@0.15.1 --run-in-band --parser=tsx -t /tmp/remix-to-react-router.cjs package.json tsconfig.json "${source_files[@]}"
           node - <<'NODE'
           const fs = require('node:fs');
@@ -107,7 +112,8 @@ jobs:
           p.compilerOptions = p.compilerOptions || {};
           p.compilerOptions.rootDirs = [...new Set([...(p.compilerOptions.rootDirs || []), '.', './.react-router/types'])];
           const nl = String.fromCharCode(10);
-          fs.writeFileSync('tsconfig.json', JSON.stringify(p, null, 2) + nl);\n          const ignore = '.gitignore';
+          fs.writeFileSync('tsconfig.json', JSON.stringify(p, null, 2) + nl);
+          const ignore = '.gitignore';
           const current = fs.existsSync(ignore) ? fs.readFileSync(ignore, 'utf8') : '';
           if (!current.split(nl).map(line => line.trim()).includes('.react-router/')) {
             fs.writeFileSync(ignore, current + (current.endsWith(nl) || current.length === 0 ? '' : nl) + '.react-router/' + nl);
@@ -211,7 +217,8 @@ jobs:
           p.compilerOptions = p.compilerOptions || {};
           p.compilerOptions.rootDirs = [...new Set([...(p.compilerOptions.rootDirs || []), '.', './.react-router/types'])];
           const nl = String.fromCharCode(10);
-          fs.writeFileSync('tsconfig.json', JSON.stringify(p, null, 2) + nl);\n          const ignore = '.gitignore';
+          fs.writeFileSync('tsconfig.json', JSON.stringify(p, null, 2) + nl);
+          const ignore = '.gitignore';
           const current = fs.existsSync(ignore) ? fs.readFileSync(ignore, 'utf8') : '';
           if (!current.split(nl).map(line => line.trim()).includes('.react-router/')) {
             fs.writeFileSync(ignore, current + (current.endsWith(nl) || current.length === 0 ? '' : nl) + '.react-router/' + nl);
