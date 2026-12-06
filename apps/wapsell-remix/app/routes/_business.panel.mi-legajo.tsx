@@ -187,7 +187,7 @@ export default function MyDossier() {
         <h2 id="json-title" className="ws-card__title">
           Datos
         </h2>
-        <Form method="post" encType="multipart/form-json" className="ws-pos__checkout">
+        <Form method="post" encType="multipart/form-data" className="ws-pos__checkout">
           <input type="hidden" name="intent" value="save" />
           {fields.map((field) => (
             <label key={field.name} className="ws-field">
@@ -243,7 +243,7 @@ export default function MyDossier() {
               ))}
             </ul>
           )}
-          <Form method="post" encType="multipart/form-json" className="ws-pos__checkout">
+          <Form method="post" encType="multipart/form-data" className="ws-pos__checkout">
             <input type="hidden" name="intent" value="upload" />
             <label className="ws-field">
               <span className="ws-field__label">Documento</span>
