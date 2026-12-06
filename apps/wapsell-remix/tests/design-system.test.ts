@@ -1,4 +1,4 @@
-import { runRoute, type RouteResponse } from "./helpers/route";
+import { runRoute, toResponse } from "./helpers/route";
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   changesFromForm,
@@ -107,7 +107,7 @@ describe('DSM Stage 3 — /design-tokens.css', () => {
     process.env.API_BASE_URL = 'http://api.test';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status: ok ? 200 : 500 })));
     resetDesignTokensCache();
-    const r = await runRoute(designTokensLoader, { request: new Request('http://app.test/design-tokens.css'), params: {}, context: {} }) as RouteResponse;
+    const r = toResponse(await runRoute(designTokensLoader, { request: new Request('http://app.test/design-tokens.css'), params: {}, context: {} }));
     return { r, text: await r.text() };
   };
 
