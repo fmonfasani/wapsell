@@ -2,7 +2,7 @@
 
 ## Objective
 
-Establish a reproducible CI baseline before changing the application runtime. The approved target is React 19 with React Router 8 Framework Mode, while preserving the existing NestJS API, Prisma schema and migrations, API contracts, authentication and authorization behavior, Socket.IO events, transaction boundaries, and the existing PWA behavior.
+Establish a reproducible CI baseline before changing the application runtime. The approved target is React 19 with React Router 8 Framework Mode, while preserving the existing NestJS API, Prisma schema and migrations, API contracts, authentication and authorization behavior, Socket.IO events, transaction boundaries, and existing PWA behavior.
 
 ## Verified application state (GitHub main, 2026-12-06)
 
@@ -14,10 +14,11 @@ Establish a reproducible CI baseline before changing the application runtime. Th
 - TypeScript already targets ES2022 and uses bundler module resolution.
 - Root route owns dynamic business/customer manifests and production service-worker registration. These behaviors must remain unchanged through the framework migration.
 - Route modules use Remix loaders, actions, fetchers, revalidation, session utilities, SSR document exports, and streaming responses. This is a framework migration, not a safe bulk dependency bump.
+- Current `remix.config.ts` has only `ignoredRouteFiles` and `serverModuleFormat`; no Remix v3 future flags are enabled there.
 
 ## Baseline evidence
 
-The following GitHub Actions runs were inspected on the migration baseline commit `0b97e3b6355ecd0937cbce9a10a85d78f4249f73`:
+The following GitHub Actions runs were inspected on baseline commit `0b97e3b6355ecd0937cbce9a10a85d78f4249f73`:
 
 | Workflow | Run | Result |
 |---|---:|---|
@@ -29,11 +30,11 @@ The following GitHub Actions runs were inspected on the migration baseline commi
 
 The Remix Quality job reports its combined typecheck, lint, unit-test, and production-build job as successful. B3 tenant isolation passed. B4 shadow/enforce shards and aggregate API verification passed. These are CI results; no local or VPS execution is claimed here.
 
-PR #6 (`chore(upgrade): establish React 19 / React Router 8 baseline`) merged the baseline documentation. PR #7 merged only the Node 22.22 runtime-image and engine-floor alignment. **Neither PR migrated the application runtime**: the current main package still declares Remix 2.15-compatible packages and React 18.3.1, with the lockfile resolving Remix 2.17.5 and React Router 6.30.4.
+PR #6 (`chore(upgrade): establish React 19 / React Router 8 baseline`) merged baseline documentation. PR #7 merged only the Node 22.22 runtime-image and engine-floor alignment. **Neither PR migrated the application runtime**: current main still declares Remix 2.15-compatible packages and React 18.3.1, with the lockfile resolving Remix 2.17.5 and React Router 6.30.4.
 
 ## React Router 8 compatibility requirements
 
-The official React Router v8 upgrade documentation currently specifies:
+The official React Router v8 upgrade documentation specifies:
 
 - Node.js 22.22.0 or newer.
 - React and React DOM 19.2.7 or newer.
@@ -42,13 +43,25 @@ The official React Router v8 upgrade documentation currently specifies:
 
 The Node and TypeScript baselines are aligned. React, React DOM, Vite, framework packages, and application configuration remain to be migrated and validated.
 
+## Required migration sequence (refined after official guide review)
+
+A direct jump from this Classic Remix compiler baseline to React Router 8 is not the supported low-risk path. The official guides describe an incremental sequence:
+
+1. **Classic Remix → Remix Vite (remain on Remix v2).** Introduce the Vite plugin and Vite configuration while retaining the current Remix runtime and route behavior. Resolve configuration compatibility explicitly; do not assume every `remix.config.ts` option transfers unchanged.
+2. **Adopt Remix v2 future flags on Vite.** Review and enable flags incrementally, including `v3_fetcherPersist`, `v3_relativeSplatPath`, `v3_throwAbortReason`, `v3_lazyRouteDiscovery`, and (after auditing loader/action serialization and response headers/status) `v3_singleFetch`. `v3_routeConfig` is a separate routing decision and must not be enabled without first verifying the current route convention and its migration path.
+3. **Remix v2 → React Router v7 Framework Mode.** Follow the official package/import/config migration. Preserve the route tree and verify SSR, sessions/cookies, redirects, loaders/actions, fetchers, revalidation, error boundaries, streaming, and PWA behavior.
+4. **Prepare React Router v7 for v8.** Upgrade to latest v7 and adopt the v8 future flags while still on v7: middleware, split route modules, Vite Environment API, pass-through requests, and trailing-slash-aware data requests. Audit the v8 breaking changes, including `meta`/matches `data` → `loaderData` and removal of `react-router-dom`.
+5. **React Router v7 → v8.** Only after the previous compatibility work passes, update React Router packages and React/React DOM to the supported minimums and remove the now-default `future.v8_*` flags.
+
+This sequencing keeps the approved final target unchanged while reducing the size of each compatibility jump.
+
 ## Execution guardrails
 
 1. Do not change production or deploy from this branch.
 2. Do not change database schema, Prisma migrations, API/DTO contracts, auth/authorization semantics, Socket.IO event contracts, or transaction boundaries.
 3. Preserve the React Native application.
 4. Do not apply `npm audit fix --force` or broad automated dependency overrides.
-5. Keep the React Router migration isolated from business-feature changes.
+5. Keep framework migration isolated from business-feature changes.
 6. Treat build, typecheck, lint, unit tests, E2E, and security audit as separate gates; do not infer one from another.
 7. Preserve the current two-manifest behavior and service-worker lifecycle unless a separately validated change is required.
 
@@ -56,13 +69,14 @@ The Node and TypeScript baselines are aligned. React, React DOM, Vite, framework
 
 - **G0 — baseline reproducible:** passed in CI for the workflows listed above.
 - **G1 — current frontend/API quality baseline:** required CI checks passed; no runtime migration was included in those runs.
-- **F1.5 — React 19 / React Router 8 migration:** not yet implemented. The next step is a bounded compatibility spike for Framework Mode/Vite 7, followed by package/config migration and route-module compatibility work on this isolated branch.
+- **F1.5 — React 19 / React Router 8 migration:** not yet implemented. The next implementation step is the bounded Classic Remix → Remix Vite transition, followed by the future-flag adoption sequence above.
 - **Production:** unchanged by this work. No production deployment is claimed.
 
 ## Next technical sequence
 
-1. Complete a source inventory of route module exports/imports, session and cookie handling, redirects, fetchers, streaming/SSE, SSR assumptions, and PWA behavior.
-2. Add React Router Framework Mode with Vite 7 in the isolated migration branch; retain the existing API and route behavior.
-3. Replace Remix runtime/configuration packages and imports in controlled batches.
-4. Validate SSR, sessions, redirects, forms, fetchers, revalidation, error boundaries, deep links, service-worker registration, and both manifests.
-5. Run typecheck, lint, unit tests, production build, and critical E2E; compare behavior against the baseline before opening a merge-ready PR.
+1. Inventory route file conventions, route module exports/imports, session and cookie handling, redirects, fetchers, streaming/SSE, SSR assumptions, upload handling, and PWA behavior.
+2. Introduce Remix Vite on the current Remix v2 runtime in this isolated branch.
+3. Enable and validate future flags one at a time; explicitly test changed route matching, fetcher lifecycle, abort handling, lazy route discovery, and Single Fetch serialization/headers.
+4. Migrate to React Router v7 Framework Mode, then adopt v8 compatibility flags and resolve deprecations.
+5. Upgrade to React Router v8 and React 19.2.7+ only after the intermediate gates pass.
+6. Run typecheck, lint, unit tests, production build, and critical E2E; compare behavior against the baseline before opening a merge-ready PR.
