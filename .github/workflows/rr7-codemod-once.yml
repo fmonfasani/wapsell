@@ -44,13 +44,13 @@ jobs:
         working-directory: apps/wapsell-remix
         shell: bash
         run: |
-          mapfile -t source_files < <(find app tests -type f \\( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \\) -print)
-          npx --yes jscodeshift@0.15.1 --run-in-band --parser=tsx -t /tmp/remix-to-react-router.cjs package.json tsconfig.json vite.config.ts "${source_files[@]}"
+          mapfile -t source_files < <(find . -path './node_modules' -prune -o -path './.git' -prune -o -path './.codemod-src' -prune -o -path './build' -prune -o -type f \\( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \\) -print)
+          npx --yes jscodeshift@0.15.1 --run-in-band --parser=tsx -t /tmp/remix-to-react-router.cjs package.json tsconfig.json "${source_files[@]}"
           node - <<'NODE'
           const fs = require('node:fs');
           const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-          if (!p.dependencies?.['react-router'] || p.dependencies?.['@remix-run/react'] || p.devDependencies?.['@remix-run/dev']) {
-            throw new Error('Pinned codemod did not migrate the Remix dependency graph');
+          if (!p.dependencies?.['react-router'] || Object.keys({...p.dependencies, ...p.devDependencies}).some(name => name.startsWith('@remix-run/'))) {
+            throw new Error('Pinned codemod did not migrate the full Remix dependency graph');
           }
           p.scripts.typecheck = 'react-router typegen && tsc --noEmit';
           fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\\n');
