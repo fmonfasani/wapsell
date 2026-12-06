@@ -7,6 +7,12 @@ on:
     paths:
       - "apps/wapsell-remix/package.json"
       - ".github/workflows/rr8-security-lockfile.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "apps/wapsell-remix/package.json"
+      - ".github/workflows/rr8-security-lockfile.yml"
 
 permissions:
   contents: write
