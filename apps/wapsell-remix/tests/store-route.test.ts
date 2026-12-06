@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ActionFunctionArgs } from 'react-router';
 import { formBody, ok, runRoute } from './helpers/route';
 import { action as storeAction, loader as storeLoader } from '../app/routes/_customer.tienda_.$slug';
 import { action as accountAction, afterSignIn } from '../app/routes/_customer.tienda_.$slug_.cuenta';
@@ -49,7 +50,7 @@ describe('store routes', () => {
   const customerCookie = async (slug = 'demo') =>
     (await signInCookie(new Request('http://app.test/'), slug, login)).split(';')[0];
 
-  type Handler = (args: any) => unknown;
+  type Handler = (args: ActionFunctionArgs) => unknown;
   const post = async (handler: Handler, path: string, pairs: Array<[string, string]>, cookie?: string) =>
     runRoute(handler, {
       request: new Request(`http://app.test${path}`, {
