@@ -1,0 +1,80 @@
+name: Staging VPS preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wapsell-staging-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Inspect staging host without changing it
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate required staging secrets
+        env:
+          SSH_KEY: ${{ secrets.STAGING_HETZNER_SSH_KEY }}
+          SSH_HOST: ${{ secrets.STAGING_HETZNER_HOST }}
+          SSH_PORT: ${{ secrets.STAGING_HETZNER_PORT }}
+          SSH_USER: ${{ secrets.STAGING_HETZNER_USER }}
+        run: |
+          set -Eeuo pipefail
+          [[ -n "$SSH_KEY" ]] || { echo "::error::Missing STAGING_HETZNER_SSH_KEY"; exit 1; }
+          [[ -n "$SSH_HOST" ]] || { echo "::error::Missing STAGING_HETZNER_HOST"; exit 1; }
+          [[ "$SSH_PORT" =~ ^[0-9]+$ ]] || { echo "::error::Missing or invalid STAGING_HETZNER_PORT"; exit 1; }
+          [[ -n "$SSH_USER" ]] || { echo "::error::Missing STAGING_HETZNER_USER"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          {
+            echo "SSH_HOST=$SSH_HOST"
+            echo "SSH_PORT=$SSH_PORT"
+            echo "SSH_USER=$SSH_USER"
+          } >> "$GITHUB_ENV"
+
+      - name: Read-only staging inspection
+        run: |
+          set -Eeuo pipefail
+          ssh -i ~/.ssh/staging_key -p "$SSH_PORT" \
+            -o IdentitiesOnly=yes -o BatchMode=yes \
+            "$SSH_USER@$SSH_HOST" 'bash -s' <<'REMOTE'
+          set -Eeuo pipefail
+          STAGING_DIR=/opt/wapsell-staging
+          [[ -d "$STAGING_DIR" ]] || { echo "STAGING_DIR_MISSING=$STAGING_DIR"; exit 2; }
+          echo "STAGING_DIR=$STAGING_DIR"
+          echo "HOST=$(hostname)"
+          echo "DISK:"
+          df -h "$STAGING_DIR"
+          echo "GIT:"
+          if git -C "$STAGING_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            git -C "$STAGING_DIR" status --short --branch
+            printf 'HEAD='
+            git -C "$STAGING_DIR" rev-parse HEAD
+            printf 'BRANCH='
+            git -C "$STAGING_DIR" branch --show-current
+            printf 'ORIGIN='
+            git -C "$STAGING_DIR" remote get-url origin | sed -E 's#(https?://)[^/@]+:[^/@]+@#\1[REDACTED]@#'
+          else
+            echo "GIT_REPOSITORY_MISSING"
+          fi
+          echo "COMPOSE_FILES:"
+          find "$STAGING_DIR" -maxdepth 2 -type f \
+            \( -name 'compose.yml' -o -name 'compose.yaml' -o -name 'docker-compose.yml' -o -name 'docker-compose.yaml' -o -name 'docker-compose.*.yml' \) -print
+          echo "RUNNING_CONTAINERS:"
+          docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+          echo "DOCKER_COMPOSE_SERVICES:"
+          compose_file="$(find "$STAGING_DIR" -maxdepth 2 -type f \
+            \( -name 'compose.yml' -o -name 'compose.yaml' -o -name 'docker-compose.yml' -o -name 'docker-compose.yaml' -o -name 'docker-compose.*.yml' \) -print -quit)"
+          if [[ -n "$compose_file" ]]; then
+            docker compose -f "$compose_file" config --services
+          else
+            echo "NO_COMPOSE_FILE_FOUND"
+          fi
+          echo "PREFLIGHT_READ_ONLY=passed"
+          REMOTE
