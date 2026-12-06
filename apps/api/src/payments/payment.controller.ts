@@ -151,7 +151,7 @@ export class PaymentController {
     }
 
     const tipo = verification.payload.type || 'payment.success';
-    return this.dispatchWebhook(tipo, payload);
+    return this.dispatchWebhook(tipo, verification.payload);
   }
 
   /**
@@ -177,7 +177,7 @@ export class PaymentController {
     }
 
     const tipo = payload.action || 'payment.success';
-    return this.dispatchWebhook(tipo, verification.payload);
+    return this.dispatchWebhook(tipo, payload);
   }
 
   // The Business comes from the stored record the verified event refers to,
