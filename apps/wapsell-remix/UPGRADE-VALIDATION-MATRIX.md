@@ -118,20 +118,41 @@ Copy into the PR description and complete:
 Existing successful CI runs on the pre-migration baseline prove only that the inspected baseline passed those workflows at that commit. They do not prove any migration stage. Every gate must be rerun against the exact candidate commit. If a workflow does not execute for the PR, record it as not run and resolve the workflow trigger/required-check configuration before treating the PR as merge-ready.
 
 
-## 6. Candidate evidence — Stage A (local execution)
+## 6. Candidate evidence — migrated Remix v2 and future-flag stages
+
+### Stage A — Classic Remix to Remix Vite
 
 | Check | Candidate result |
 |---|---|
-| Clean `npm ci` | Passed |
-| Typecheck | Passed |
-| ESLint | Passed |
-| Vitest | 81 files / 574 tests passed |
-| Vite production build | Passed; client and SSR bundles generated |
-| Vite dev smoke | `/api/health` and `/es/auth/login` returned HTTP 200 on port 3000 |
-| Production SSR smoke | Homepage and `/api/health` returned HTTP 200 with ephemeral test environment configuration |
-| PWA static assets | Business and customer manifest paths returned HTTP 200 |
-| Docker build/container | Added as a GitHub Actions gate: build image, start container and require `/api/health` plus Docker HEALTHCHECK; pending on updated candidate SHA |
-| Playwright E2E | Not run; current flows require backend/test credentials |
-| GitHub Actions | Previous candidate head: Remix Quality #83, Lint/Type Check #45, Jest #76 and Sonar diagnostics #20 passed; B3 #46 passed; B4 #148 was still running. Rerun pending after adding Docker gate |
+| Clean `npm ci` | Passed locally |
+| Typecheck | Passed locally and in exact-head CI |
+| ESLint | Passed locally and in exact-head CI |
+| Vitest | 81 files / 574 tests passed locally; exact-head CI passed |
+| Vite production build | Passed locally and in exact-head CI |
+| Development/SSR smoke | `/api/health`, login, homepage, CSS and both PWA manifests returned HTTP 200 |
+| Docker image build | Passed in Remix Quality — Migration #86 |
+| Production container smoke | Passed in Remix Quality — Migration #86; `/api/health` returned HTTP 200 and Docker HEALTHCHECK reported healthy |
+| F0 baseline | Migration #82 passed |
+| B4 verification | Latest post-merge main run #47600192517 passed all six enforce/shadow shards and both aggregate API verification jobs |
+| Broad Playwright E2E | Not run; existing suite contains stale routes/credentials and requires a valid integration fixture |
 
-This is local candidate evidence only, not a substitute for PR CI, Docker runtime validation or end-to-end integration testing.
+### Stage B — merged future flags
+
+| Flag | PR | Verification |
+|---|---:|---|
+| `v3_throwAbortReason` | #8 | Exact-head Remix quality, Docker build and container smoke passed |
+| `v3_fetcherPersist` | #11 | Exact-head quality, Jest, lint/typecheck, B3 and B4 passed; source audit records fetcher lifecycle risks |
+| `v3_relativeSplatPath` | #12 | Focused legacy-dashboard redirect tests and exact-head Remix quality, Jest, lint/typecheck, Sonar, B3 and B4 passed |
+
+### Current candidate — `v3_lazyRouteDiscovery`
+
+| Check | Candidate result |
+|---|---|
+| Static route/service-worker audit | Completed; 118 file-based route modules, no custom manifest consumer, no manifest caching in service worker |
+| Focused browser regression | Added; client navigation to an undiscovered auth route, return navigation, direct deep link and reload |
+| Chromium installation and CI execution | Passed on exact candidate SHA `a9a629cfe83c9fc069df43f9936b65857f47c3c3`; focused route-discovery specs passed in Chromium |
+| Typecheck/lint/unit tests/build/Docker smoke | Passed on exact candidate SHA; follow-up workflow-only CLI pinning change is under revalidation |
+| F0/B3/B4/Jest | F0, B3, B4 and Jest passed on exact candidate SHA. Sonar Quality Gate failed Security Rating on New Code (required A, reported C); diagnostic workflow separately failed on unauthenticated API 404 and has been corrected to skip when token is unavailable |
+| Broad multi-browser business E2E | Not run; remains a separate integration-fixture task |
+
+This candidate remains unvalidated until the new workflow completes on the exact PR head SHA. A focused Chromium route-discovery pass must not be reported as broad business E2E coverage.
