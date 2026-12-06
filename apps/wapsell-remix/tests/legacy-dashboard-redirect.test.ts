@@ -11,24 +11,29 @@ function redirectFrom(path: string, splat: string) {
 }
 
 describe('legacy localized dashboard splat redirect', () => {
-  it('redirects the legacy dashboard root to the canonical panel', () => {
-    const response = redirectFrom('/es/dashboard', '');
+  it.each([
+    {
+      name: 'redirects the legacy dashboard root to the canonical panel',
+      path: '/es/dashboard',
+      splat: '',
+      location: '/panel',
+    },
+    {
+      name: 'preserves nested paths when redirecting to the canonical panel',
+      path: '/es/dashboard/ventas/123',
+      splat: 'ventas/123',
+      location: '/panel/ventas/123',
+    },
+    {
+      name: 'preserves the original query string for nested legacy URLs',
+      path: '/es/dashboard/ventas?estado=pendiente&pagina=2',
+      splat: 'ventas',
+      location: '/panel/ventas?estado=pendiente&pagina=2',
+    },
+  ])('$name', ({ path, splat, location }) => {
+    const response = redirectFrom(path, splat);
 
     expect(response.status).toBe(301);
-    expect(response.headers.get('Location')).toBe('/panel');
-  });
-
-  it('preserves nested paths when redirecting to the canonical panel', () => {
-    const response = redirectFrom('/es/dashboard/ventas/123', 'ventas/123');
-
-    expect(response.status).toBe(301);
-    expect(response.headers.get('Location')).toBe('/panel/ventas/123');
-  });
-
-  it('preserves the original query string for nested legacy URLs', () => {
-    const response = redirectFrom('/es/dashboard/ventas?estado=pendiente&pagina=2', 'ventas');
-
-    expect(response.status).toBe(301);
-    expect(response.headers.get('Location')).toBe('/panel/ventas?estado=pendiente&pagina=2');
+    expect(response.headers.get('Location')).toBe(location);
   });
 });
