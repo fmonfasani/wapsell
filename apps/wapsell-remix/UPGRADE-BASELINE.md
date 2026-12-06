@@ -102,7 +102,7 @@ The source-tree audit records 118 route modules and identifies the root document
 - Validation matrix and PR evidence template: documented.
 - Rollback and delivery constraints: documented.
 - ADR for target and rejected alternatives: documented.
-- Runtime migration: Stage A (Classic Remix → Remix Vite on Remix v2) is implemented in the current local candidate and has passed local quality/build/HTTP smoke checks. Commit, PR CI and Docker verification are pending. The next implementation stage is Stage B (Remix v2 future flags); do not restart Stage A analysis unless new evidence exposes a regression.
+- Runtime migration: Stage A (Classic Remix → Remix Vite on Remix v2) is implemented in the current local candidate and has passed local quality/build/HTTP smoke checks. Candidate commit `b7c5d7b4f208f673cc85b6b634dc7711521778ae` is on the migration branch; PR CI and Docker verification are pending. The next implementation stage is Stage B (Remix v2 future flags); do not restart Stage A analysis unless new evidence exposes a regression.
 
 
 ## Candidate runtime status — migration branch
