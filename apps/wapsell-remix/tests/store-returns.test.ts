@@ -35,7 +35,7 @@ describe('Mis compras: request a return', () => {
       }),
       params: { slug: 'demo', ventaId: 'v-1' },
       context: {},
-    }).catch((thrown: unknown) => thrown) as Promise<Response>;
+    }).catch((thrown: unknown) => thrown));
   };
 
   it('sends the lines with their reasons and goes back to the account', async () => {
