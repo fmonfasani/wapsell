@@ -1,0 +1,137 @@
+# React 19 / React Router 8 — validation matrix
+
+This matrix is the release gate for every framework migration stage. Record the exact commit SHA, command, result, duration, and artifact/log link in the PR. A check is not passed merely because a related workflow passed on a different SHA.
+
+## 1. Required gates
+
+| Gate | Scope | Evidence required | Failure policy |
+|---|---|---|---|
+| Dependency integrity | npm install and lockfile | `npm ci` succeeds from clean state; package and lockfile agree | Stop; never hand-edit lockfile |
+| Type safety | Application TS | `npm run typecheck` exits 0 | Fix actual type incompatibilities; no blanket suppression |
+| Static analysis | ESLint | `npm run lint` exits 0 | Fix migration-introduced violations; baseline unrelated issues separately |
+| Unit tests | Vitest | `npm test` exits 0; test count recorded | Add regression tests for changed framework behavior |
+| Production build | Framework/Vite build | `npm run build` exits 0; output files inspected | Stop before Docker/runtime |
+| E2E | Playwright | `npm run test:e2e` passes critical journeys | No merge with unexplained failures |
+| Docker build | Multi-stage image | Docker build succeeds using app directory as context | Check dependencies/output paths/runtime command |
+| Container runtime | Production image | Container starts as non-root, port 3000 responds, health check passes | No deploy |
+| CI | Exact PR head SHA | Required GitHub Actions checks all green | Pending/absent checks are not green |
+| Contract invariants | API/auth/realtime/data | Diff review and targeted tests show no contract/schema change | Stop and isolate accidental changes |
+| PWA | Manifests/service worker | Manifest selection, icons, install and SW registration verified | Stop if install identity or lifecycle changes |
+| Security | Dependencies and runtime | Audit output reviewed, relevant findings dispositioned | No `npm audit fix --force` |
+
+## 2. Critical regression journeys
+
+| ID | Journey | Minimum assertions |
+|---|---|---|
+| AUTH-01 | Sign in | Existing credential flow, redirects, session cookie and role preserved |
+| AUTH-02 | MFA | Enrollment/activation/challenge/recovery flows and error handling preserved |
+| AUTH-03 | Google OAuth | Callback, state validation, account linking and redirect preserved |
+| AUTH-04 | Logout | Session invalidated and protected routes reject subsequent requests |
+| BIZ-01 | Business panel | Owner/staff access and tenant isolation preserved |
+| BIZ-02 | Product/inventory | List, detail, create/update and stock-related actions preserve payloads |
+| BIZ-03 | Orders/sales/checkout | Order lifecycle, payment callbacks, totals and transaction behavior unchanged |
+| BIZ-04 | Cash/returns/deliveries | Loader/action behavior, validation and status transitions unchanged |
+| CUST-01 | Storefront | Store slug/deep link, product detail and customer navigation work |
+| CUST-02 | Customer account | Profile, addresses, purchase history and protected routes work |
+| CHAT-01 | Messaging | Load history, send, attachments, unread/read and typing/event streams work |
+| REAL-01 | Realtime | WebSocket/Socket.IO connect, auth, reconnect and event payloads preserved |
+| FILE-01 | Upload/download | Multipart handling, content type, authorization and download headers preserved |
+| API-01 | Health/resource routes | `/api/health`, stream/resource routes, status/headers and cancellation work |
+| ROUTE-01 | Route matching | Nested routes, splats, optional params, route groups, trailing slash and deep-link refresh work |
+| SSR-01 | SSR/document | Initial HTML, metadata, error boundary, redirects and hydration work |
+| PWA-01 | Business install | `/panel` selects business manifest and existing icon paths |
+| PWA-02 | Customer install | Customer routes select customer manifest and existing icon paths |
+| PWA-03 | Service worker | Production-only registration, `/sw.js` availability and update lifecycle preserved |
+| CSS-01 | Styles/assets | CSS URL imports, design tokens, fonts, images and production asset URLs resolve |
+
+The route-family suite should sample each group and then expand to every route with custom loader/action behavior. The repository contains 118 route modules at the time of this inventory; this number must be refreshed if the route tree changes.
+
+## 3. Stage-specific validation
+
+### Stage A — Remix Vite on Remix v2
+
+- Use Vite 6.4.x with Remix 2.17.5; do not use Vite 7 until the React Router v8 target stage because Remix 2.17.5 peer dependencies allow Vite 5/6 only.
+- Confirm Vite config resolves the same route directory and route IDs.
+- Confirm dev server and production build both use Vite.
+- Confirm server and client entry behavior, SSR document rendering and hydration.
+- Confirm `?url` CSS imports and public asset paths.
+- Confirm Docker copies the actual generated `build/client` and `build/server` output; production server entry is `build/server/index.js`.
+- Confirm the runtime server starts with the new server build output and health endpoint responds.
+- React stays 18.3.1; no React Router major upgrade.
+
+### Stage B — Remix v2 future flags
+
+For each flag, record a separate PR/commit and compare behavior before/after:
+- fetcher persistence and pending-state lifecycle;
+- relative splat navigation and redirects;
+- abort reason propagation;
+- lazy route discovery on deep links and refresh;
+- Single Fetch response serialization, headers, cookies, redirects, status and streaming;
+- route config only with a separately approved route-convention change.
+
+### Stage C — React Router v7 Framework Mode
+
+- Package and import migration audit.
+- Generated route types and route config.
+- Sessions/cookies, auth callbacks, loaders/actions, fetchers and revalidation.
+- Middleware, SSR, streaming and resource routes.
+- No change to NestJS contracts or business behavior.
+
+### Stage D — v7 v8-compatibility flags
+
+Enable individually and test middleware ordering, route module splitting, Vite environment boundaries, pass-through request behavior and trailing slash data requests. Audit v8 breaking API changes before any source edit.
+
+### Stage E — React Router v8 / React 19
+
+- Confirm exact minimum/selected package versions in lockfile.
+- Confirm React/React DOM/type packages are mutually compatible.
+- Audit changed metadata/matches APIs and removed packages.
+- Re-run the complete matrix, not only build/typecheck.
+
+## 4. Evidence template for each PR
+
+Copy into the PR description and complete:
+
+| Field | Value |
+|---|---|
+| Stage | |
+| PR / branch | |
+| Tested commit SHA | |
+| Node/npm versions | |
+| `npm ci` | |
+| Typecheck | |
+| Lint | |
+| Unit tests (passed/total) | |
+| Production build | |
+| E2E (browser and passed/total) | |
+| Docker build | |
+| Container health check | |
+| Contract diff reviewed | |
+| PWA checks | |
+| Security review | |
+| CI run links | |
+| Known failures / exclusions | |
+| Rollback commit | |
+
+## 5. Baseline interpretation
+
+Existing successful CI runs on the pre-migration baseline prove only that the inspected baseline passed those workflows at that commit. They do not prove any migration stage. Every gate must be rerun against the exact candidate commit. If a workflow does not execute for the PR, record it as not run and resolve the workflow trigger/required-check configuration before treating the PR as merge-ready.
+
+
+## 6. Candidate evidence — Stage A (local execution)
+
+| Check | Candidate result |
+|---|---|
+| Clean `npm ci` | Passed |
+| Typecheck | Passed |
+| ESLint | Passed |
+| Vitest | 81 files / 574 tests passed |
+| Vite production build | Passed; client and SSR bundles generated |
+| Vite dev smoke | `/api/health` and `/es/auth/login` returned HTTP 200 on port 3000 |
+| Production SSR smoke | Homepage and `/api/health` returned HTTP 200 with ephemeral test environment configuration |
+| PWA static assets | Business and customer manifest paths returned HTTP 200 |
+| Docker build/container | Added as a GitHub Actions gate: build image, start container and require `/api/health` plus Docker HEALTHCHECK; pending on updated candidate SHA |
+| Playwright E2E | Not run; current flows require backend/test credentials |
+| GitHub Actions | Previous candidate head: Remix Quality #83, Lint/Type Check #45, Jest #76 and Sonar diagnostics #20 passed; B3 #46 passed; B4 #148 was still running. Rerun pending after adding Docker gate |
+
+This is local candidate evidence only, not a substitute for PR CI, Docker runtime validation or end-to-end integration testing.

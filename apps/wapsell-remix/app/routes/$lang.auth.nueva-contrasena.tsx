@@ -7,7 +7,8 @@ import {
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from '@remix-run/react';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { MIN_PASSWORD_LENGTH, PasswordField } from '~/components/auth/PasswordField';
-import { INVALID_LINK, resetPassword } from '~/services/password.server';
+import { INVALID_LINK } from '~/constants/password';
+import { resetPassword } from '~/services/password.server';
 
 export const meta: MetaFunction = () => [{ title: 'Nueva contraseña · Wapsell' }];
 

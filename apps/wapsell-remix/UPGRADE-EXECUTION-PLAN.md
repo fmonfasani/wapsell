@@ -1,0 +1,184 @@
+# React 19 / React Router 8 — execution plan
+
+## 1. Purpose and completion target
+
+Upgrade the Wapsell web application from the Classic Remix runtime (Remix 2.17.5, React 18.3.1, React Router 6.30.4) to React 19 and React Router 8 Framework Mode, using the supported incremental migration path.
+
+This plan is the implementation contract for the migration branch. Stage-specific implementation state and evidence are recorded in section 8 and `UPGRADE-VALIDATION-MATRIX.md`; a local pass is not equivalent to CI, Docker or production verification.
+
+### Final target
+
+- React and React DOM: 19.2.7 or newer, same compatible version.
+- React Router: v8 Framework Mode packages, ESM runtime.
+- Vite: 7 or newer, Framework Mode plugin/configuration.
+- Node.js: 22.22.0 or newer (already aligned in the Dockerfile and package engine).
+- TypeScript: ES2022 target and bundler resolution (already aligned).
+- SSR production server and Docker image remain operational.
+- Existing product behavior and external contracts remain unchanged.
+
+Exact package versions must be selected from official compatibility requirements and the current npm registry at implementation time, then pinned consistently in package.json and package-lock.json. Do not infer compatibility from semver ranges or manually edit lockfile resolutions.
+
+## 2. Current application facts
+
+Verified against the migration branch source tree:
+
+| Area | Current evidence | Migration implication |
+|---|---|---|
+| Framework | Remix 2.17.5 resolved from `^2.15.0` | Keep Remix v2 while moving to Vite |
+| React | React / React DOM 18.3.1 | Upgrade only in the final RR8 phase |
+| Router | React Router 6.30.4 in lockfile | Follow the v7 bridge before v8 |
+| Compiler | `remix build`, `remix dev`, `remix-serve` | Replace Classic compiler with Remix Vite first |
+| Config | `remix.config.ts` contains `ignoredRouteFiles` and `serverModuleFormat: "esm"` | Translate supported options to Vite config; remove obsolete config only after validation |
+| Routes | 118 route modules | Audit route conventions and route matching before any route-config change |
+| Route groups | 49 business, 28 customer, 13 platform, 14 auth-related, 2 API, 12 other | Use route-family regression coverage |
+| Root document | `app/root.tsx` owns document shell, dynamic manifests and service-worker registration | Preserve document, manifest, stylesheet and PWA behavior |
+| CSS | Root imports CSS using `?url` | Verify Vite CSS URL handling and production asset output |
+| Middleware | `app/middleware.ts` exists | Audit runtime support and request/response semantics during framework conversion |
+| Server integrations | API, auth, buyer/customer sessions, Kafka, realtime, WebSocket, tenant, store, MFA, password and map services | Preserve server-only boundaries and all external contracts |
+| Unit tests | Vitest config includes `tests/**/*.test.ts(x)` | Verify actual test inventory; add migration regression tests where absent |
+| E2E | Playwright config targets `tests/e2e`, three browser projects | Ensure the E2E suite exists and run critical flows |
+| Deployment | Multi-stage Node 22.22 Alpine Dockerfile; runtime uses `@remix-run/serve` | Adapt runtime command/output path for Vite without changing health endpoint |
+
+The 118-route count is a source-tree count, not a guarantee that all routes are covered by tests.
+
+## 3. Migration stages and commit boundaries
+
+Each stage is a separately reviewable change. Do not combine multiple major framework transitions into one commit.
+
+### Stage A — Classic Remix to Remix Vite (Remix v2 only)
+
+1. Select a mutually compatible Remix v2 package set from the current official Remix v2 release line.
+2. Add the Remix Vite plugin and a Vite 6.4.x configuration. Remix 2.17.5 declares Vite peer support for `^5.1.0 || ^6.0.0`; Vite 7 is reserved for the React Router v8 target stage.
+3. Move supported compiler options from `remix.config.ts` into `vite.config.ts`; confirm ignored route behavior and server module format explicitly.
+4. Add/verify Remix Vite client and server entry modules using the existing document and SSR behavior. Do not invent entry code before checking current conventions and official defaults.
+5. Update scripts from Classic compiler commands to the Remix Vite commands.
+6. Update the Docker build and production server invocation to `build/server/index.js` and the Vite `build/client` output. Preserve Node 22.22, non-root runtime, port 3000 and `/api/health` health check. Keep the Vite dev server on port 3000 to preserve the existing Playwright base URL.
+7. Regenerate the lockfile with npm; never hand-edit lockfile dependency graphs.
+8. Keep React 18 and existing Remix v2 APIs in this stage.
+
+**Exit criteria:** clean install, Vite dev server on port 3000, production build, typecheck, lint, unit tests, critical E2E, Docker build, container health check. No route/API/PWA regression.
+
+### Stage B — Remix v2 future flags
+
+Enable one flag per focused change, after reviewing the official migration guide and application usage:
+
+- `v3_fetcherPersist`: verify fetcher state lifetime, pending states and navigation behavior.
+- `v3_relativeSplatPath`: verify nested and splat route navigation, links and redirects.
+- `v3_throwAbortReason`: verify abort/cancellation paths and error boundaries.
+- `v3_lazyRouteDiscovery`: verify route discovery and deep-link refresh behavior.
+- `v3_singleFetch`: only after auditing loader/action response serialization, status codes, headers, cookies, redirects and streaming.
+- `v3_routeConfig`: separate decision; do not enable as routine cleanup. It changes route configuration conventions and requires a dedicated route inventory and route matching review.
+
+**Exit criteria:** each flag has a dedicated regression result and can be isolated/reverted independently.
+
+### Stage C — Remix v2 to React Router v7 Framework Mode
+
+1. Follow the official package and import migration exactly.
+2. Convert framework configuration and generated type conventions.
+3. Remove Remix-specific packages only when the official migration path says they are replaced.
+4. Preserve route filenames and route behavior initially; avoid opportunistic route restructuring.
+5. Validate loaders, actions, sessions, cookies, redirects, fetchers, revalidation, error boundaries, SSR, streaming, middleware and resource/API routes.
+
+**Exit criteria:** complete quality matrix passes on React Router v7 Framework Mode, with no unreviewed deprecation or compatibility warning.
+
+### Stage D — React Router v7 v8-compatibility flags
+
+Upgrade to the latest compatible v7 first. Adopt the official v8 future flags individually:
+
+- middleware;
+- split route modules;
+- Vite Environment API;
+- pass-through requests;
+- trailing-slash-aware data requests.
+
+Audit v8 breaking changes, including route metadata and matches data moving to `loaderData`, and removal of `react-router-dom`. Search the entire web app for affected imports and APIs before changing them.
+
+**Exit criteria:** v7 with all applicable v8 compatibility flags passes the same regression matrix.
+
+### Stage E — React Router v8 and React 19
+
+1. Upgrade React Router packages to v8.
+2. Upgrade `react`, `react-dom`, `@types/react` and `@types/react-dom` to compatible versions; React and React DOM must match.
+3. Remove v8 future flags that become defaults.
+4. Resolve type/runtime incompatibilities deliberately; do not suppress types broadly or add unsafe casts to force the build.
+5. Run all quality, security, Docker and smoke checks.
+6. Verify production artifact startup locally/CI. Production deployment remains a separate explicitly authorized operation.
+
+**Exit criteria:** target versions confirmed from lockfile, all gates green, no prohibited contract changes, PR reviewed and merge-ready.
+
+## 4. Mandatory application compatibility audit
+
+Before and during implementation, search and record every usage of:
+
+- `@remix-run/*`, `react-router`, `react-router-dom`, `useMatches`, `useRouteLoaderData`, `meta`, `links`, `headers`, `handle`, `shouldRevalidate`;
+- `loader`, `action`, `clientLoader`, `clientAction`, `defer`, `redirect`, `json`, `data`, `isRouteErrorResponse`;
+- `useFetcher`, `useFetchers`, `useNavigation`, `useRevalidator`, `useSubmit`, `useNavigate`, `useLocation`;
+- cookies, sessions, flash messages, auth callbacks, CSRF, redirects and response headers;
+- streaming responses, abort signals, SSE/resource routes, file uploads and multipart handling;
+- middleware, WebSocket/Socket.IO, Kafka and tenant resolution;
+- CSS `?url`, static assets, fonts, icons, manifests and service worker;
+- route IDs, splat/nested routes, optional segments, trailing slashes and deep links.
+
+The audit must classify each result as: no change, configuration-only, code migration, behavior-sensitive, or blocked pending design decision. Record affected file paths and tests in the PR.
+
+## 5. Protected invariants
+
+The framework upgrade must not alter:
+
+- NestJS API routes, request/response DTOs, status codes or serialization contracts;
+- authentication, authorization, role/tenant isolation, session semantics, cookies, token handling or MFA behavior;
+- Socket.IO/WebSocket event names, payloads, delivery semantics or reconnect behavior;
+- Kafka topic names, event payloads or producer/consumer semantics;
+- database schema, Prisma schema/migrations, transaction boundaries or persistence semantics;
+- React Native application packages or runtime;
+- business calculations, checkout/payment behavior, order/inventory logic or business workflows;
+- PWA install identity, the business/customer manifest selection, icon paths, service-worker registration/update lifecycle;
+- public URLs and deep-link behavior unless separately approved.
+
+If an invariant requires a product or architecture decision to change, stop that change and record the decision required. Do not silently expand scope.
+
+## 6. Delivery and rollback policy
+
+- Work only on the migration branch and its PR until all gates pass.
+- No production deploy, database migration, secret change, domain/DNS change or infrastructure mutation as part of framework migration.
+- Preserve a known-good main commit and retain the ability to revert each stage independently.
+- If a stage breaks behavior, revert that stage's commit rather than stacking speculative fixes.
+- Do not merge while required checks are pending, failing, skipped without justification, or absent.
+- A successful build is not equivalent to successful E2E, Docker runtime, security, CI, or production validation.
+- A merged PR is not a completed production rollout; production rollout requires its own authorization and verification.
+
+## 7. Definition of Done
+
+The migration is complete only when all are true:
+
+1. Lockfile resolves React 19.2.7+, matching React DOM, React Router 8 and Vite 7+.
+2. No Classic Remix compiler or obsolete Remix runtime packages remain unless explicitly required and documented.
+3. Production build, SSR startup and Docker health check pass.
+4. Typecheck, lint and all unit tests pass.
+5. Critical E2E passes in Chromium, Firefox and WebKit, or documented browser-specific exclusions are approved.
+6. Authentication, business panel, customer storefront, checkout/order, messaging/realtime, uploads and PWA smoke tests pass.
+7. API/database/auth/socket/Kafka/tenant invariants remain unchanged.
+8. Dependency/security checks are reviewed; no forced broad remediation.
+9. CI is green for the exact PR head SHA.
+10. Final diff and PR are reviewed; no production deploy is implied.
+
+## 8. Current implementation status and next engineering action
+
+### Stage A — implemented and verified on the migration branch
+
+- `vite.config.ts` configures the Remix Vite plugin, preserves `ignoredRouteFiles` and ESM server output, maps the `~` alias, and pins the dev server to port 3000.
+- Scripts use `remix vite:dev` / `remix vite:build`; production start uses `build/server/index.js`.
+- Vite is `^6.4.6`, compatible with Remix 2.17.5. The lockfile was regenerated with npm.
+- `remix.config.ts` was removed after moving its supported settings.
+- Dockerfile now starts the Vite server build output; Docker build and production-container health validation are now part of the Remix migration GitHub Actions workflow; execution on the updated candidate SHA is pending because Docker is unavailable locally.
+- Server-only imports were separated from client-shared modules in password/auth constants and platform request helpers.
+- React remains 18.3.1, Remix remains 2.17.5 and React Router remains 6.30.4. No future flags have been enabled in this stage.
+
+Local evidence: clean `npm ci`, typecheck, lint, 81 Vitest files / 574 tests, Vite production build, dev `/api/health` and login route HTTP 200, production SSR homepage and `/api/health` HTTP 200, both PWA manifest paths HTTP 200. GitHub Actions on SHA `6e40abea591cb84d89ee42c38660c0bc78728df4`: Remix typecheck/lint/unit tests/build/Docker build/container smoke all passed; F0 Baseline passed. B4 verification remains in progress. Playwright E2E has not been run.
+
+### Stage B — first flag enabled
+
+- `v3_throwAbortReason` is enabled in the Remix Vite plugin configuration as an isolated compatibility change. The application has no custom `handleError` export or custom server error handler in the inspected root/runtime; the existing middleware does not branch on abort error messages. This flag changes the reason thrown for aborted server requests to `request.signal.reason`.
+- Validation for this change is pending on the new commit. Keep the remaining flags separate: `v3_fetcherPersist` requires auditing fetcher unmount/pending behavior; `v3_relativeSplatPath` requires auditing relative links under splat routes; `v3_lazyRouteDiscovery` requires deep-link and client navigation regression coverage; `v3_singleFetch` remains blocked on loader/action response serialization, headers, cookies, redirects and resource-route audit.
+
+The final target remains React Router 8 + React 19.
