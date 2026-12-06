@@ -29,9 +29,25 @@ jobs:
         with:
           node-version: 22.22.0
 
+      - name: Install codemod native prerequisite
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev
+
       - name: Run official Remix v2 to React Router v7 codemod
         working-directory: apps/wapsell-remix
-        run: npx --yes codemod@0.18.13 remix/2/react-router/upgrade --no-interactive
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            npx --yes codemod@0.18.13 remix/2/react-router/upgrade --no-interactive || true
+            if node -e "const p=require('./package.json'); process.exit(p.dependencies?.['react-router'] && !p.dependencies?.['@remix-run/react'] ? 0 : 1)"; then
+              exit 0
+            fi
+            echo "Codemod did not update package.json (attempt ${attempt}); retrying registry fetch..."
+            sleep 5
+          done
+          echo "Codemod did not produce the React Router dependency migration"
+          exit 1
 
       - name: Install migrated dependencies and generate lockfile
         working-directory: apps/wapsell-remix
