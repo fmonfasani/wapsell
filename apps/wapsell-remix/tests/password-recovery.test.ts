@@ -15,18 +15,18 @@ describe('password recovery routes', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  const recover = (fields: Record<string, string>) =>
+  const recover = async (fields: Record<string, string>) =>
     toResponse(await runRoute(recoverAction, {
       request: post('http://app.test/es/auth/recuperar', fields),
       params: { lang: 'es' },
       context: {},
-    }) as Promise<Response>;
-  const reset = (fields: Record<string, string>) =>
+    }));
+  const reset = async (fields: Record<string, string>) =>
     toResponse(await runRoute(resetAction, {
       request: post('http://app.test/es/auth/nueva-contrasena', fields),
       params: { lang: 'es' },
       context: {},
-    }) as Promise<Response>;
+    }));
 
   it('requests the link and moves to "Revisa tu correo"', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
