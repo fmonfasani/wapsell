@@ -181,7 +181,7 @@ The migration is complete only when all are true:
 | `v3_fetcherPersist` | Pending fetchers survive owner unmount until idle; source audit covers route/components/hooks and the implications for mutations and redirects | PR #11 merged; exact-head quality, Jest, lint/typecheck, B3 and B4 passed |
 | `v3_relativeSplatPath` | Changes relative path resolution under multi-segment splat routes | PR #12 merged; audit found one loader-only splat with an absolute redirect; focused redirect tests and exact-head Remix quality, Jest, lint/typecheck, Sonar, B3 and B4 passed |
 
-The latest post-merge B4 Verification Infrastructure run on main, `47600192517`, completed successfully: all six enforce/shadow shards and both aggregate API verification jobs passed.
+The post-merge B4 Verification Infrastructure run on main after PR #13, `47604890640`, completed successfully: all six enforce/shadow shards and both aggregate API verification jobs passed.
 
 ### Stage B — Remix v2 future flags integrated into main
 
