@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ok, postTo, sessionCookie, stubApi } from './helpers/route';
+import { ok, postTo, sessionCookie, stubApi, runRoute } from './helpers/route';
 import { action, customerAbilities, customerBody, loader } from '../app/routes/_business.panel.clientes';
 
 const formOf = (pairs: Array<[string, string]>) => {
@@ -85,7 +85,7 @@ describe('customers route', () => {
         ]);
       return ok({});
     });
-    const response = (await loader({
+    const response = (await runRoute(loader, {
       request: new Request('http://app.test/panel/clientes?c=c-1', { headers: { Cookie: await sessionCookie() } }),
       params: { lang: 'es' },
       context: {},

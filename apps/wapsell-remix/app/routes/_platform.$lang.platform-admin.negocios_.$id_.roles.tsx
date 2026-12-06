@@ -1,5 +1,5 @@
 import { platformRequest } from '~/services/platform.server';
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -20,7 +20,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     platformRequest<DesignCatalog>(token, `/businesses/${id}/roles`),
     platformRequest<{ nombre: string }>(token, `/businesses/${id}`),
   ]);
-  return json({ catalog, nombre: business.nombre });
+  return data({ catalog, nombre: business.nombre });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -39,7 +39,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           copiarDe: String(form.get('copiarDe') ?? '') || undefined,
         }),
       });
-      return json({ ok: true, rolId: null, message: 'Rol creado. Ajustá sus permisos abajo.' });
+      return data({ ok: true, rolId: null, message: 'Rol creado. Ajustá sus permisos abajo.' });
     }
     if (intent === 'update') {
       await apiRequest(token, `${base}/${rolId}`, {
@@ -49,16 +49,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
           permisos: permissionsFrom(form),
         }),
       });
-      return json({ ok: true, rolId: form.get('rolId'), message: 'Permisos guardados.' });
+      return data({ ok: true, rolId: form.get('rolId'), message: 'Permisos guardados.' });
     }
     if (intent === 'remove') {
       await apiRequest(token, `${base}/${rolId}/baja`, { method: 'POST' });
-      return json({ ok: true, rolId: form.get('rolId'), message: 'Rol dado de baja.' });
+      return data({ ok: true, rolId: form.get('rolId'), message: 'Rol dado de baja.' });
     }
-    return json({ ok: false, rolId: null, message: 'Acción desconocida.' }, { status: 400 });
+    return data({ ok: false, rolId: null, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
     if (error instanceof ApiError) {
-      return json(
+      return data(
         { ok: false, rolId: form.get('rolId'), message: error.message },
         { status: error.status },
       );

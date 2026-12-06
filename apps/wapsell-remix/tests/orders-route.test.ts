@@ -1,3 +1,4 @@
+import { runRoute } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitSession, getSession } from '../app/services/auth.server';
 import { action as orderAction, loader as orderLoader } from '../app/routes/_business.panel.pedidos_.$id';
@@ -30,7 +31,7 @@ describe('orders routes', () => {
       { id: 'o-2', estado: 'ENTREGADO', total: '50', createdAt: recent, canalOrigen: 'messaging' },
     ];
     vi.mocked(fetch).mockResolvedValueOnce(ok(orders));
-    const response = (await ordersLoader({
+    const response = (await runRoute(ordersLoader, {
       request: await authedRequest('http://app.test/panel/pedidos?estado=RECIBIDO'),
       params: { lang: 'es' },
       context: {},
@@ -43,7 +44,7 @@ describe('orders routes', () => {
     expect(vi.mocked(fetch).mock.calls[1][0]).toBe('http://api.test/pedidos');
 
     vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'u-1' })).mockResolvedValueOnce(ok(orders));
-    const unknown = (await ordersLoader({
+    const unknown = (await runRoute(ordersLoader, {
       request: await authedRequest('http://app.test/panel/pedidos?estado=DROP%20TABLE'),
       params: { lang: 'es' },
       context: {},
@@ -56,7 +57,7 @@ describe('orders routes', () => {
 
   it('confirms an order with PATCH /estado and the bearer token', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(ok({ id: 'o-1', estado: 'CONFIRMADO' }));
-    const response = (await orderAction({
+    const response = (await runRoute(orderAction, {
       request: await authedRequest('http://app.test/panel/pedidos/o-1', {
         method: 'POST',
         body: new URLSearchParams({ intent: 'confirm' }),
@@ -76,7 +77,7 @@ describe('orders routes', () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       new Response(JSON.stringify({ message: 'Requiere ORDER_CANCEL' }), { status: 403 }),
     );
-    const response = (await orderAction({
+    const response = (await runRoute(orderAction, {
       request: await authedRequest('http://app.test/panel/pedidos/o-1', {
         method: 'POST',
         body: new URLSearchParams({ intent: 'cancel', motivo: 'sin stock' }),
@@ -92,7 +93,7 @@ describe('orders routes', () => {
   it('turns a missing order into a 404', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 404 }));
     await expect(
-      orderLoader({
+      runRoute(orderLoader, {
         request: await authedRequest('http://app.test/panel/pedidos/nope'),
         params: { lang: 'es', id: 'nope' },
         context: {},
@@ -102,10 +103,16 @@ describe('orders routes', () => {
 
   it('sends anonymous visitors to the login page and back', async () => {
     await expect(
-      ordersLoader({ request: new Request('http://app.test/panel/pedidos'), params: { lang: 'es' }, context: {} }),
+      runRoute(
+        ordersLoader,
+        { request: new Request('http://app.test/panel/pedidos'), params: { lang: 'es' }, context: {} }
+      ),
     ).rejects.toMatchObject({ status: 302 });
     try {
-      await ordersLoader({ request: new Request('http://app.test/panel/pedidos?estado=RECIBIDO'), params: { lang: 'es' }, context: {} });
+      await runRoute(
+        ordersLoader,
+        { request: new Request('http://app.test/panel/pedidos?estado=RECIBIDO'), params: { lang: 'es' }, context: {} }
+      );
     } catch (response) {
       expect((response as Response).headers.get('Location')).toBe(
         `/es/auth/login?redirectTo=${encodeURIComponent('/panel/pedidos?estado=RECIBIDO')}`,

@@ -1,3 +1,4 @@
+import { runRoute } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { action as recoverAction } from '../app/routes/$lang.auth.recuperar';
 import { action as resetAction } from '../app/routes/$lang.auth.nueva-contrasena';
@@ -15,13 +16,13 @@ describe('password recovery routes', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const recover = (fields: Record<string, string>) =>
-    recoverAction({
+    runRoute(recoverAction, {
       request: post('http://app.test/es/auth/recuperar', fields),
       params: { lang: 'es' },
       context: {},
     }) as Promise<Response>;
   const reset = (fields: Record<string, string>) =>
-    resetAction({
+    runRoute(resetAction, {
       request: post('http://app.test/es/auth/nueva-contrasena', fields),
       params: { lang: 'es' },
       context: {},

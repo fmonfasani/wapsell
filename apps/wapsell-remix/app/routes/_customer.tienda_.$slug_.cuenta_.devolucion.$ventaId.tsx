@@ -1,5 +1,5 @@
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -34,7 +34,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const store = await fetchStore(slug);
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
   const { customer, purchase } = await purchaseFor(request, slug, params.ventaId ?? '');
-  return json({ store, customerName: customer.nombre, purchase });
+  return data({ store, customerName: customer.nombre, purchase });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -43,7 +43,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
   const lines = purchase.items.map((i) => ({ ventaItemId: i.ventaItemId, nombre: i.producto, available: i.disponible }));
   const parsed = returnItemsFrom(form, lines);
-  if (!parsed.ok) return json({ message: parsed.message }, { status: 400 });
+  if (!parsed.ok) return data({ message: parsed.message }, { status: 400 });
   const comment = String(form.get('motivo_general') ?? '').trim();
   try {
     const created = await requestCustomerReturn(customer.jwt, slug, purchase.id, {
@@ -52,7 +52,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     });
     return redirect(`/tienda/${slug}/cuenta?devolucion=${created.numero ?? ''}`);
   } catch (error) {
-    if (error instanceof ApiError) return json({ message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ message: error.message }, { status: error.status });
     throw error;
   }
 }

@@ -1,8 +1,6 @@
 import { vi } from 'vitest';
 import { commitSession, getSession } from '../../app/services/auth.server';
 
-/** Shared plumbing for route tests: a signed-in session and a fake API behind fetch. */
-
 export const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
 export async function sessionCookie() {
@@ -17,33 +15,35 @@ export function formBody(pairs: Array<[string, string]>) {
   return body;
 }
 
-type Handler = (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => unknown;
+type Handler = (args: any) => any;
 
-/** POSTs a form to a route action as a signed-in user. */
-export async function postTo(handler: Handler, path: string, pairs: Array<[string, string]>) {
-  return handler({
-    request: new Request(`http://app.test/panel/${path}`, {
-      method: 'POST',
-      body: formBody(pairs),
-      headers: { Cookie: await sessionCookie() },
-    }),
-    params: { lang: 'es' },
-    context: {},
-  }) as Promise<Response>;
+export async function runRoute(handler: Handler, args: { request: Request; params: Record<string, string>; context: Record<string, never> }): Promise<any> {
+  const url = new URL(args.request.url);
+  const value = await handler({ ...args, url, pattern: url.pathname });
+  if (value && typeof value === 'object' && (value as any).type === 'DataWithResponseInit' && 'data' in value) {
+    const wrapped = value as { data: unknown; init: ResponseInit | null };
+    const init = wrapped.init ?? undefined;
+    const status = init?.status ?? 200;
+    if (status === 204 || status === 205 || status === 304) return new Response(null, init);
+    return Response.json(wrapped.data, init);
+  }
+  return value;
 }
 
-/**
- * Stubs fetch: /auth/me answers as `role`, every other call goes to the returned mock.
- * Call `restore` (vi.unstubAllGlobals) in afterEach.
- */
+export async function postTo(handler: Handler, path: string, pairs: Array<[string, string]>) {
+  const request = new Request(`http://app.test/panel/${path}`, {
+    method: 'POST',
+    body: formBody(pairs),
+    headers: { Cookie: await sessionCookie() },
+  });
+  return runRoute(handler, { request, params: { lang: 'es' }, context: {} }) as Promise<Response>;
+}
+
 export function stubApi(role = 'OWNER') {
   process.env.API_BASE_URL = 'http://api.test';
   const api = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>();
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).endsWith('/auth/me') ? ok({ id: 'u-1', rol: role }) : api(String(input), init),
-    ),
-  );
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).endsWith('/auth/me') ? ok({ id: 'u-1', rol: role }) : api(String(input), init),
+  ));
   return api;
 }

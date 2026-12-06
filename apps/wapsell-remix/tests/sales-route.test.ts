@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, postTo, sessionCookie, stubApi } from './helpers/route';
+import { formBody, ok, postTo, sessionCookie, stubApi, runRoute } from './helpers/route';
 import { action as salesAction } from '../app/routes/_business.panel.ventas';
 import { action as saleAction } from '../app/routes/_business.panel.ventas_.$id';
 import { changeFor, parseNumber, parseSaleLines, paymentFrom, saleErrorMessage, startOfTodayBA } from '../app/utils/sales';
@@ -108,7 +108,7 @@ describe('sales routes', () => {
 
   it('charges what is left of a sale from its page', async () => {
     api.mockResolvedValueOnce(ok({ id: 'venta-1', saldo: '700.00' })).mockResolvedValueOnce(ok({ saldo: '0' }));
-    const response = (await saleAction({
+    const response = (await runRoute(saleAction, {
       request: new Request('http://app.test/panel/ventas/venta-1', {
         method: 'POST',
         body: formBody([['medio', 'efectivo'], ['recibido', '1000']]),

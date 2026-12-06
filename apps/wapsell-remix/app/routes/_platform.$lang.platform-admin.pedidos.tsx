@@ -1,5 +1,5 @@
 import { platformRequest } from '~/services/platform.server';
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -33,7 +33,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     token,
     `/pedidos${valid ? `?estado=${valid}` : ''}`,
   );
-  return json({ pedidos, estado: valid });
+  return data({ pedidos, estado: valid });
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -47,10 +47,10 @@ export async function action({ request }: ActionFunctionArgs) {
       method: 'PATCH',
       body: JSON.stringify(respuesta ? { estado, respuesta } : { estado }),
     });
-    return json({ ok: true, id, message: `Pedido pasado a «${estadoOf(estado).label}».` });
+    return data({ ok: true, id, message: `Pedido pasado a «${estadoOf(estado).label}».` });
   } catch (error) {
     if (error instanceof ApiError)
-      return json({ ok: false, id, message: error.message }, { status: error.status });
+      return data({ ok: false, id, message: error.message }, { status: error.status });
     throw error;
   }
 }

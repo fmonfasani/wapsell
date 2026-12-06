@@ -1,5 +1,5 @@
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -51,7 +51,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         )
       : null,
   ]);
-  return json({
+  return data({
     categories: hierarchy?.familias ?? [],
     brands: brandsOf(products ?? []),
     suppliers: suppliers ?? [],
@@ -67,7 +67,7 @@ type ActionData = { ok: boolean; message: string };
 export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   const parsed = bulkRuleFrom(new URLSearchParams([...form.entries()].map(([k, v]) => [k, String(v)])));
   if (!parsed?.ok) return fail(parsed?.message ?? 'Elegí la regla antes de aplicar.');
   const items = bulkItemsFrom(form);

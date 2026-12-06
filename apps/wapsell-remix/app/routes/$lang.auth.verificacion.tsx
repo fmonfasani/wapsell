@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -22,7 +22,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!session.get('mfaTicket') || session.get('mfaStep') !== 'verificar') {
     return redirect(`/${params.lang ?? 'es'}/auth/login`);
   }
-  return json({ remember: session.get('mfaRemember') === true });
+  return data({ remember: session.get('mfaRemember') === true });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -35,7 +35,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const code = String(form.get('codigo') ?? '').replaceAll(/\s/g, '');
   const rememberDevice = form.get('recordar') === '1';
   if (!recovery && !sixDigits(code)) {
-    return json({ error: 'Escribí los 6 números que muestra la app.' }, { status: 400 });
+    return data({ error: 'Escribí los 6 números que muestra la app.' }, { status: 400 });
   }
   try {
     const data = await mfaPublicPost<Record<string, unknown>>('/verificar', {
@@ -57,7 +57,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       if (error.status === 401 && /venció/.test(error.message)) {
         return redirect(`/${lang}/auth/login`);
       }
-      return json({ error: error.message }, { status: error.status });
+      return data({ error: error.message }, { status: error.status });
     }
     throw error;
   }

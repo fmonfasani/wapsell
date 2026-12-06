@@ -1,4 +1,4 @@
-import { json, redirect, type LinksFunction, type LoaderFunctionArgs } from 'react-router';
+import { data, redirect, type LinksFunction, type LoaderFunctionArgs } from 'react-router';
 import { Outlet, useLoaderData, useParams } from 'react-router';
 import { useEffect } from 'react';
 import { AppShell, type ShellUser } from '~/components/panel/AppShell';
@@ -32,7 +32,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     rol: user.rol ?? '',
     dossier: dossierStanding(user.rol ?? '', user.estadoLegajo, sessionDossierState(token)),
   };
-  return json({ user: shellUser });
+  return data({ user: shellUser });
 }
 
 export default function BusinessLayout() {

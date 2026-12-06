@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from 'react-router';
+import { data, type LoaderFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
 import { NO_UNREAD, type UnreadSummary } from '~/utils/alerts';
@@ -10,5 +10,5 @@ export const headers = mergeRouteHeaders;
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = await requireAuth(request);
   const summary = await settle(apiRequest<UnreadSummary>(token, '/messaging/conversations/unread'));
-  return json(summary ?? NO_UNREAD, { headers: { 'Cache-Control': 'no-store' } });
+  return data(summary ?? NO_UNREAD, { headers: { 'Cache-Control': 'no-store' } });
 }

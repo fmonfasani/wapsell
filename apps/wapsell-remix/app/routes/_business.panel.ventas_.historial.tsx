@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useLoaderData } from 'react-router';
 import { CalendarDays, Eye, Receipt, Search, Users } from 'lucide-react';
 import { PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
@@ -75,7 +75,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     settle(apiRequest<Customer[]>(token, '/clientes')),
   ]);
 
-  return json({
+  return data({
     sales,
     customers: customers ?? [],
     filters: { desde, hasta, numero: numeroRaw, clienteId, estadoCobro },

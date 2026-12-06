@@ -1,5 +1,5 @@
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -26,7 +26,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const list = await buyerApi<Business[]>('/negocios');
   const welcome = new URL(request.url).searchParams.get('bienvenida') === '1';
-  return json({ buyer: me.data, businesses: list.ok ? list.data : null, welcome });
+  return data({ buyer: me.data, businesses: list.ok ? list.data : null, welcome });
 }
 
 export async function action({ request }: ActionFunctionArgs) {

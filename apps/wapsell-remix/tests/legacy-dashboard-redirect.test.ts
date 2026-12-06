@@ -1,9 +1,10 @@
+import { runRoute } from "./helpers/route";
 import type { LoaderFunctionArgs } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { loader } from '../app/routes/$lang.dashboard.$';
 
 function redirectFrom(path: string, splat: string) {
-  return loader({
+  return runRoute(loader, {
     request: new Request(`http://app.test${path}`),
     params: { '*': splat },
     context: {},

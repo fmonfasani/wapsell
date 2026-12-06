@@ -1,4 +1,4 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import QRCode from 'qrcode';
 import { commitSession, getCurrentUser, getSession, requireAuth } from '~/services/auth.server';
@@ -37,7 +37,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     settle(apiRequest<MfaStatus>(token, '/auth/mfa')),
   ]);
   if (!user) throw new Response('No pudimos cargar tu perfil.', { status: 503 });
-  return json({
+  return data({
     mfa,
     nombre: String(user.nombre ?? ''),
     email: String(user.email ?? ''),
@@ -55,21 +55,21 @@ export async function action({ request }: ActionFunctionArgs) {
     if (intent === 'profile') {
       const nombre = String(form.get('nombre') ?? '').trim();
       if (nombre.length < 2)
-        return json(
+        return data(
           { intent, ok: false, message: 'Tu nombre tiene que tener al menos 2 letras.' },
           { status: 400 },
         );
       await apiRequest(token, '/auth/me', { method: 'PATCH', body: JSON.stringify({ nombre }) });
-      return json({ intent, ok: true, message: 'Listo, guardamos tu nombre.' });
+      return data({ intent, ok: true, message: 'Listo, guardamos tu nombre.' });
     }
     if (intent === 'password') {
       const parsed = passwordChangeFrom(form);
-      if (!parsed.ok) return json({ intent, ok: false, message: parsed.message }, { status: 400 });
+      if (!parsed.ok) return data({ intent, ok: false, message: parsed.message }, { status: 400 });
       await apiRequest(token, '/auth/password/change', {
         method: 'POST',
         body: JSON.stringify({ actual: parsed.actual, nueva: parsed.nueva }),
       });
-      return json({
+      return data({
         intent,
         ok: true,
         message: 'Listo, cambiamos tu contraseña. La próxima vez entrá con la nueva.',
@@ -84,7 +84,7 @@ export async function action({ request }: ActionFunctionArgs) {
         { method: 'POST' },
       );
       const qr = await QRCode.toDataURL(enlace, { margin: 1, width: 400 });
-      return json({
+      return data({
         intent,
         ok: true,
         message: '',
@@ -104,7 +104,7 @@ export async function action({ request }: ActionFunctionArgs) {
       // The new session already passed the second factor (the old one stops working).
       const session = await getSession(request.headers.get('Cookie'));
       session.set('jwt', data.accessToken);
-      return json(
+      return data(
         {
           intent,
           ok: true,
@@ -119,7 +119,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify({ codigo: code }),
       });
-      return json({
+      return data({
         intent,
         ok: true,
         message: 'Estos son tus códigos nuevos; los anteriores ya no sirven.',
@@ -131,12 +131,12 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify({ codigo: code }),
       });
-      return json({ intent, ok: true, message: 'Desactivaste la verificación en dos pasos.' });
+      return data({ intent, ok: true, message: 'Desactivaste la verificación en dos pasos.' });
     }
-    return json({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
+    return data({ intent, ok: false, message: 'Acción desconocida.' }, { status: 400 });
   } catch (error) {
     if (error instanceof ApiError)
-      return json({ intent, ok: false, message: error.message }, { status: error.status });
+      return data({ intent, ok: false, message: error.message }, { status: error.status });
     throw error;
   }
 }

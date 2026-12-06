@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs, type MetaFunction, redirect } from 'react-router';
+import { data, type LoaderFunctionArgs, type MetaFunction, redirect } from 'react-router';
 import { Link, useLoaderData, useRouteLoaderData } from 'react-router';
 import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
@@ -69,7 +69,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     });
     if (welcome || !onboardingProgress(steps).complete) firstSteps = { steps, welcome };
   }
-  return json({
+  return data({
     pendingOrders: orders?.filter((order) => order.estado === 'RECIBIDO').length ?? null,
     recentOrders: orders?.slice(0, 5) ?? null,
     cash,

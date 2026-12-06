@@ -1,5 +1,5 @@
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LinksFunction,
@@ -44,7 +44,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!store) throw new Response('Tienda no encontrada', { status: 404 });
   try {
     const order = await fetchOrderTracking(customer.jwt, slug, id);
-    return json({ store, order, tiles: mapTiles(), ahora: Date.now() });
+    return data({ store, order, tiles: mapTiles(), ahora: Date.now() });
   } catch (error) {
     if (error instanceof ApiError && [400, 404].includes(error.status)) throw new Response('Pedido no encontrado', { status: 404 });
     if (error instanceof ApiError && [401, 403].includes(error.status)) throw redirect(`/tienda/${slug}/cuenta`);
@@ -59,9 +59,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!customer) return redirect(`/tienda/${slug}/cuenta`);
   try {
     await cancelCustomerOrder(customer.jwt, slug, params.id ?? '');
-    return json({ message: null as string | null });
+    return data({ message: null as string | null });
   } catch (error) {
-    if (error instanceof ApiError) return json({ message: error.message }, { status: error.status });
+    if (error instanceof ApiError) return data({ message: error.message }, { status: error.status });
     throw error;
   }
 }

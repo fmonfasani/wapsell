@@ -1,5 +1,5 @@
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -25,7 +25,7 @@ const ERRORS: Record<string, string> = {
 export async function loader({ request }: LoaderFunctionArgs) {
   if (await getBuyer(request)) return redirect('/cuenta');
   const code = new URL(request.url).searchParams.get('error') ?? '';
-  return json({ google: process.env.GOOGLE_LOGIN_ENABLED === '1', error: ERRORS[code] ?? null });
+  return data({ google: process.env.GOOGLE_LOGIN_ENABLED === '1', error: ERRORS[code] ?? null });
 }
 
 /** A plausible email without a backtracking-prone regular expression. */
@@ -44,15 +44,15 @@ export async function action({ request }: ActionFunctionArgs) {
   const email = field('email').toLowerCase();
   const password = String(form.get('password') ?? '');
   const values = { nombre, email };
-  if (nombre.length < 2) return json({ error: 'Escribí tu nombre.', values }, { status: 400 });
-  if (!isEmail(email)) return json({ error: 'Revisá el email.', values }, { status: 400 });
-  if (password.length < 8) return json({ error: 'La contraseña tiene que tener al menos 8 caracteres.', values }, { status: 400 });
+  if (nombre.length < 2) return data({ error: 'Escribí tu nombre.', values }, { status: 400 });
+  if (!isEmail(email)) return data({ error: 'Revisá el email.', values }, { status: 400 });
+  if (password.length < 8) return data({ error: 'La contraseña tiene que tener al menos 8 caracteres.', values }, { status: 400 });
   const result = await buyerApi<{ email: string; mailEnviado: boolean }>('/registro', {
     method: 'POST',
     body: { nombre, email, password },
   });
-  if (!result.ok) return json({ error: result.message, values }, { status: result.status });
-  return json({ sent: result.data });
+  if (!result.ok) return data({ error: result.message, values }, { status: result.status });
+  return data({ sent: result.data });
 }
 
 export default function BuyerSignup() {

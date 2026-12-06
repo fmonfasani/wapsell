@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok } from './helpers/route';
+import { formBody, ok, runRoute } from './helpers/route';
 import { action as storeAction, loader as storeLoader } from '../app/routes/_customer.tienda_.$slug';
 import { action as accountAction, afterSignIn } from '../app/routes/_customer.tienda_.$slug_.cuenta';
 import { action as chatAction } from '../app/routes/_customer.tienda_.$slug_.chat';
@@ -49,9 +49,9 @@ describe('store routes', () => {
   const customerCookie = async (slug = 'demo') =>
     (await signInCookie(new Request('http://app.test/'), slug, login)).split(';')[0];
 
-  type Handler = (args: { request: Request; params: Record<string, string>; context: Record<string, never> }) => unknown;
+  type Handler = (args: any) => unknown;
   const post = async (handler: Handler, path: string, pairs: Array<[string, string]>, cookie?: string) =>
-    handler({
+    runRoute(handler, {
       request: new Request(`http://app.test${path}`, {
         method: 'POST',
         body: formBody(pairs),
@@ -136,7 +136,10 @@ describe('store routes', () => {
 
   it('answers 404 for a store that does not exist', async () => {
     api.mockResolvedValueOnce(new Response('{}', { status: 404 }));
-    const result = storeLoader({ request: new Request('http://app.test/tienda/nada'), params: { slug: 'nada' }, context: {} });
+    const result = runRoute(
+      storeLoader,
+      { request: new Request('http://app.test/tienda/nada'), params: { slug: 'nada' }, context: {} }
+    );
     await expect(result).rejects.toMatchObject({ status: 404 });
   });
 });

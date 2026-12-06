@@ -1,4 +1,4 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import {
   Form,
   Link,
@@ -51,7 +51,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selectedId && (stock?.find((row) => row.productoId === selectedId) ??
       (await settle(apiRequest<StockRow[]>(token, `/inventario/stock`)))?.find((row) => row.productoId === selectedId));
 
-  return json({
+  return data({
     available: stock !== null,
     rows: (stock ?? []).slice(0, PAGE_SIZE),
     total: stock?.length ?? 0,
@@ -68,7 +68,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
   const intent = form.get('intent');
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   try {
     if (intent === 'adjust') {
       const loteId = String(form.get('loteId') ?? '');
@@ -79,7 +79,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'POST',
         body: JSON.stringify({ loteId, cantidad: parsed.cantidad, motivo: parsed.motivo }),
       });
-      return json<ActionData>({ ok: true, message: 'Ajuste registrado.' });
+      return data<ActionData>({ ok: true, message: 'Ajuste registrado.' });
     }
     if (intent === 'minimum') {
       const productId = String(form.get('productId') ?? '');
@@ -89,7 +89,7 @@ export async function action({ request }: ActionFunctionArgs) {
         method: 'PATCH',
         body: JSON.stringify({ stockMinimo: value }),
       });
-      return json<ActionData>({ ok: true, message: value === 0 ? 'Alerta de stock bajo desactivada.' : `Te avisamos cuando quede ${value} o menos.` });
+      return data<ActionData>({ ok: true, message: value === 0 ? 'Alerta de stock bajo desactivada.' : `Te avisamos cuando quede ${value} o menos.` });
     }
     return fail('Acción desconocida.');
   } catch (error) {

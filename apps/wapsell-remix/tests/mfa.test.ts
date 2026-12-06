@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formBody, ok, stubApi } from './helpers/route';
+import { formBody, ok, stubApi, runRoute } from './helpers/route';
 import { action as loginAction } from '../app/routes/$lang.auth.login';
 import {
   action as verifyAction,
@@ -34,7 +34,7 @@ describe('second factor at sign-in', () => {
 
   it('sends an Owner from the password to enrolling, keeping the ticket on the server', async () => {
     api.mockResolvedValueOnce(ok({ mfa: 'activar', ticket: 't-1' }));
-    const res = (await loginAction({
+    const res = (await runRoute(loginAction, {
       request: post('/es/auth/login?redirectTo=%2Fpanel%2Fcaja', [
         ['email', 'a@b.co'],
         ['password', 'x'],
@@ -53,7 +53,7 @@ describe('second factor at sign-in', () => {
 
   it('sends someone with MFA to the code step', async () => {
     api.mockResolvedValueOnce(ok({ mfa: 'verificar', ticket: 't-2' }));
-    const res = (await loginAction({
+    const res = (await runRoute(loginAction, {
       request: post('/es/auth/login', [
         ['email', 'a@b.co'],
         ['password', 'x'],
@@ -79,7 +79,7 @@ describe('second factor at sign-in', () => {
       mfaStep: 'verificar',
       mfaRedirect: '/panel/pedidos',
     });
-    const res = (await verifyAction({
+    const res = (await runRoute(verifyAction, {
       request: post(
         '/es/auth/verificacion',
         [
@@ -109,7 +109,7 @@ describe('second factor at sign-in', () => {
     api.mockResolvedValueOnce(
       new Response(JSON.stringify({ message: 'El código no es correcto.' }), { status: 401 }),
     );
-    const wrong = (await verifyAction({
+    const wrong = (await runRoute(verifyAction, {
       request: post('/es/auth/verificacion', [['codigo', '000000']], cookie),
       params: { lang: 'es' },
       context: {},
@@ -121,7 +121,7 @@ describe('second factor at sign-in', () => {
         { status: 401 },
       ),
     );
-    const expired = (await verifyAction({
+    const expired = (await runRoute(verifyAction, {
       request: post('/es/auth/verificacion', [['codigo', '000000']], cookie),
       params: { lang: 'es' },
       context: {},
@@ -131,13 +131,13 @@ describe('second factor at sign-in', () => {
 
   it('only shows the second-factor pages with a ticket', async () => {
     const req = new Request('http://app.test/es/auth/verificacion');
-    const a = (await verifyLoader({
+    const a = (await runRoute(verifyLoader, {
       request: req,
       params: { lang: 'es' },
       context: {},
     })) as Response;
     expect(a.headers.get('Location')).toBe('/es/auth/login');
-    const b = (await enrolLoader({
+    const b = (await runRoute(enrolLoader, {
       request: req,
       params: { lang: 'es' },
       context: {},
@@ -150,7 +150,7 @@ describe('second factor at sign-in', () => {
       ok({ clave: 'ABCDEFGHIJKLMNOP', enlace: 'otpauth://totp/Wapsell:a?secret=ABC' }),
     );
     const cookie = await cookieWith({ mfaTicket: 't-4', mfaStep: 'activar' });
-    const first = (await enrolLoader({
+    const first = (await runRoute(enrolLoader, {
       request: new Request('http://app.test/es/auth/activar-mfa', { headers: { Cookie: cookie } }),
       params: { lang: 'es' },
       context: {},
@@ -158,7 +158,7 @@ describe('second factor at sign-in', () => {
     const body = await first.json();
     expect(body.qr.startsWith('data:image/png;base64,')).toBe(true);
     expect(body.clave).toBe('ABCD EFGH IJKL MNOP');
-    const again = (await enrolLoader({
+    const again = (await runRoute(enrolLoader, {
       request: new Request('http://app.test/es/auth/activar-mfa', {
         headers: { Cookie: (first.headers.get('Set-Cookie') ?? '').split(';')[0] },
       }),

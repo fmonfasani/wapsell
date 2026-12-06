@@ -1,4 +1,4 @@
-import { json, redirect, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, redirect, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData } from 'react-router';
 import { ApiError } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
@@ -22,7 +22,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     const { url } = await payCheckout(customer.jwt, slug, checkoutId);
     return redirect(url);
   } catch (error) {
-    if (error instanceof ApiError) return json({ slug, message: error.message });
+    if (error instanceof ApiError) return data({ slug, message: error.message });
     throw error;
   }
 }

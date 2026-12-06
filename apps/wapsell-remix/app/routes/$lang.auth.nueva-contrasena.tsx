@@ -1,4 +1,4 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Form, Link, useActionData, useLoaderData, useNavigation, useParams } from 'react-router';
 import { AuthShell } from '~/components/auth/AuthShell';
 import { MIN_PASSWORD_LENGTH, PasswordField } from '~/components/auth/PasswordField';
@@ -11,7 +11,7 @@ export { MIN_PASSWORD_LENGTH };
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const token = new URL(request.url).searchParams.get('token') ?? '';
-  return json({ token });
+  return data({ token });
 }
 
 type ActionData = { done: true } | { done: false; error: string };
@@ -22,19 +22,19 @@ export async function action({ request }: ActionFunctionArgs) {
   const password = String(formData.get('password') ?? '');
   const confirm = String(formData.get('confirm') ?? '');
 
-  if (!token) return json<ActionData>({ done: false, error: INVALID_LINK }, { status: 400 });
+  if (!token) return data<ActionData>({ done: false, error: INVALID_LINK }, { status: 400 });
   if (password.length < MIN_PASSWORD_LENGTH) {
-    return json<ActionData>(
+    return data<ActionData>(
       { done: false, error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` },
       { status: 400 },
     );
   }
   if (password !== confirm) {
-    return json<ActionData>({ done: false, error: 'Las contraseñas no coinciden.' }, { status: 400 });
+    return data<ActionData>({ done: false, error: 'Las contraseñas no coinciden.' }, { status: 400 });
   }
   const result = await resetPassword(token, password);
-  if ('error' in result) return json<ActionData>({ done: false, error: result.error }, { status: 400 });
-  return json<ActionData>({ done: true });
+  if ('error' in result) return data<ActionData>({ done: false, error: result.error }, { status: 400 });
+  return data<ActionData>({ done: true });
 }
 
 export default function NewPasswordPage() {

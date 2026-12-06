@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -66,7 +66,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     headers.append('Set-Cookie', await commitSession(session));
   }
   const qr = await QRCode.toDataURL(enrolment.enlace, { margin: 1, width: 400 });
-  return json({ qr, clave: enrolment.clave.replaceAll(/(.{4})/g, '$1 ').trim() }, { headers });
+  return data({ qr, clave: enrolment.clave.replaceAll(/(.{4})/g, '$1 ').trim() }, { headers });
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
@@ -77,7 +77,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const form = await request.formData();
   const code = String(form.get('codigo') ?? '').replaceAll(/\s/g, '');
   if (!sixDigits(code)) {
-    return json({ error: 'Escribí los 6 números que muestra la app.' }, { status: 400 });
+    return data({ error: 'Escribí los 6 números que muestra la app.' }, { status: 400 });
   }
   try {
     const data = await mfaPublicPost<Record<string, unknown>>('/activar/confirmar', {
@@ -93,7 +93,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (typeof data.dispositivo === 'string') {
       headers.append('Set-Cookie', await deviceCookie.serialize(data.dispositivo));
     }
-    return json(
+    return data(
       {
         codes: data.codigosRecuperacion as string[],
         next: (session.get('mfaRedirect') as string | undefined) ?? `/panel`,
@@ -104,7 +104,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     if (error instanceof ApiError) {
       if (error.status === 401 && /venció/.test(error.message))
         return redirect(`/${lang}/auth/login`);
-      return json({ error: error.message }, { status: error.status });
+      return data({ error: error.message }, { status: error.status });
     }
     throw error;
   }

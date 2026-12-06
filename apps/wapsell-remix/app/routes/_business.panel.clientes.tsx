@@ -1,5 +1,5 @@
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -139,7 +139,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     selectedId ? settle(apiRequest<Order[]>(token, '/pedidos')) : null,
   ]);
   const all = customers ?? [];
-  return json({
+  return data({
     available: customers !== null,
     kpis: customerKpis(all),
     page: paginate(all.filter((c) => matchesLevel(c, nivel)), url.searchParams.get('pagina')),
@@ -156,7 +156,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const token = await requireAuth(request);
   const form = await request.formData();
   const intent = String(form.get('intent') ?? '');
-  const fail = (message: string, status = 400) => json<ActionData>({ ok: false, message }, { status });
+  const fail = (message: string, status = 400) => data<ActionData>({ ok: false, message }, { status });
   try {
     if (intent === 'create' || intent === 'update') {
       const parsed = customerBody(form, intent === 'update');

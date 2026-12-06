@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
@@ -18,7 +18,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       token,
       `/auditoria/${encodeURIComponent(params.id ?? '')}`,
     );
-    return json({ entry });
+    return data({ entry });
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       throw new Response('Movimiento no encontrado', { status: 404 });

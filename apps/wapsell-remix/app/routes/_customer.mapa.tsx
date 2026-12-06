@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { json, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { data, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { getBuyer } from '~/services/buyer-session.server';
@@ -32,7 +32,7 @@ export const meta: MetaFunction = () => [
 export async function loader({ request }: LoaderFunctionArgs) {
   const [buyer, explorer] = await Promise.all([getBuyer(request), fetchExplorer().catch(() => null)]);
   const e = explorer ?? EMPTY_EXPLORER;
-  return json(
+  return data(
     { negocios: e.negocios.filter((n) => n.ubicacion), rubros: e.rubros, failed: !explorer, buyer: buyer ? { nombre: buyer.nombre } : null, tiles: mapTiles() },
     { headers: { 'Cache-Control': 'private, max-age=30' } },
   );

@@ -20,7 +20,7 @@ export function useUnreadAlerts(source: LiveSource): UnreadSummary {
   load.current = fetcher.load;
   const refresh = useCallback(() => load.current(SUMMARY_URL), []);
 
-  useEffect(() => refresh(), [refresh, location.key]);
+  useEffect(() => { void refresh(); }, [refresh, location.key]);
   useEffect(() => source.subscribe('cambio', refresh), [source, refresh]);
 
   const summary = fetcher.data ?? null;

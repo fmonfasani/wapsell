@@ -1,5 +1,5 @@
 import {
-  json,
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -103,12 +103,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!customer) throw redirect(`/tienda/${slug}/cuenta?volver=chat`);
   try {
     const chat = await fetchCustomerChat(customer.jwt, slug, new URL(request.url).searchParams.get('antes'));
-    return json({ store, customer: { nombre: customer.nombre }, chat, error: null as string | null });
+    return data({ store, customer: { nombre: customer.nombre }, chat, error: null as string | null });
   } catch (error) {
     if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
       throw redirect(`/tienda/${slug}/cuenta?volver=chat`, { headers: { 'Set-Cookie': await signOutCookie(request) } });
     }
-    return json({
+    return data({
       store,
       customer: { nombre: customer.nombre },
       chat: { conversationId: null, messages: [] } as CustomerChat,
@@ -125,9 +125,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (form.get('intent') === 'cart-add') {
     try {
       await addToServerCart(customer.jwt, String(form.get('productoId') ?? ''));
-      return json({ ok: true, message: '', added: String(form.get('productoId') ?? '') });
+      return data({ ok: true, message: '', added: String(form.get('productoId') ?? '') });
     } catch (error) {
-      if (error instanceof ApiError) return json({ ok: false, message: error.message, added: '' }, { status: error.status });
+      if (error instanceof ApiError) return data({ ok: false, message: error.message, added: '' }, { status: error.status });
       throw error;
     }
   }
@@ -137,9 +137,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (intent === 'product') {
     try {
       await sendCustomerProduct(customer.jwt, slug, String(form.get('clientMessageId') ?? '') || crypto.randomUUID(), String(form.get('productoId') ?? ''));
-      return json({ ok: true, message: '', added: '' });
+      return data({ ok: true, message: '', added: '' });
     } catch (error) {
-      if (error instanceof ApiError) return json({ ok: false, message: error.message, added: '' }, { status: error.status });
+      if (error instanceof ApiError) return data({ ok: false, message: error.message, added: '' }, { status: error.status });
       throw error;
     }
   }
@@ -148,36 +148,36 @@ export async function action({ request, params }: ActionFunctionArgs) {
     try {
       if (intent === 'react') await reactAsCustomer(customer.jwt, slug, messageId, String(form.get('emoji') ?? '') || null);
       else await deleteCustomerMessage(customer.jwt, slug, messageId);
-      return json({ ok: true, message: '', added: '' });
+      return data({ ok: true, message: '', added: '' });
     } catch (error) {
-      if (error instanceof ApiError) return json({ ok: false, message: error.message, added: '' }, { status: error.status });
+      if (error instanceof ApiError) return data({ ok: false, message: error.message, added: '' }, { status: error.status });
       throw error;
     }
   }
   const content = String(form.get('content') ?? '').trim();
   const clientMessageId = String(form.get('clientMessageId') ?? '');
-  if (!content) return json({ ok: false, message: 'Escribí un mensaje.', added: '' }, { status: 400 });
+  if (!content) return data({ ok: false, message: 'Escribí un mensaje.', added: '' }, { status: 400 });
   if (content.length > MAX_LENGTH) {
-    return json({ ok: false, message: `El mensaje puede tener hasta ${MAX_LENGTH} caracteres.`, added: '' }, { status: 400 });
+    return data({ ok: false, message: `El mensaje puede tener hasta ${MAX_LENGTH} caracteres.`, added: '' }, { status: 400 });
   }
   if (intent === 'edit') {
     try {
       await editCustomerMessage(customer.jwt, slug, messageId, content);
-      return json({ ok: true, message: '', added: '' });
+      return data({ ok: true, message: '', added: '' });
     } catch (error) {
-      if (error instanceof ApiError) return json({ ok: false, message: error.message, added: '' }, { status: error.status });
+      if (error instanceof ApiError) return data({ ok: false, message: error.message, added: '' }, { status: error.status });
       throw error;
     }
   }
-  if (!clientMessageId) return json({ ok: false, message: 'No pudimos enviar el mensaje.', added: '' }, { status: 400 });
+  if (!clientMessageId) return data({ ok: false, message: 'No pudimos enviar el mensaje.', added: '' }, { status: 400 });
   try {
     await sendCustomerMessage(customer.jwt, slug, clientMessageId, content, String(form.get('replyToMessageId') ?? '') || null);
-    return json({ ok: true, message: '', added: '' });
+    return data({ ok: true, message: '', added: '' });
   } catch (error) {
-    if (error instanceof ApiError) return json({ ok: false, message: error.message, added: '' }, { status: error.status });
+    if (error instanceof ApiError) return data({ ok: false, message: error.message, added: '' }, { status: error.status });
     if (error instanceof Response) throw error;
     // Paquete 1 F3: the API did not answer — keep the text for «Reintentar».
-    return json({ ok: false, message: 'No se pudo enviar. Revisá tu conexión y reintentá.', added: '' }, { status: 503 });
+    return data({ ok: false, message: 'No se pudo enviar. Revisá tu conexión y reintentá.', added: '' }, { status: 503 });
   }
 }
 

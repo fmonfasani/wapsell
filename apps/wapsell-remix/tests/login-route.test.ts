@@ -1,3 +1,4 @@
+import { runRoute } from "./helpers/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { action } from '../app/routes/$lang.auth.login';
 import { REMEMBER_ME_MAX_AGE } from '../app/constants/auth';
@@ -11,7 +12,7 @@ describe('Login route action', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   const submit = (fields: Record<string, string>) =>
-    action({
+    runRoute(action, {
       request: new Request('http://app.test/es/auth/login', {
         method: 'POST',
         body: new URLSearchParams(fields),
