@@ -1,4 +1,4 @@
-import type { LinksFunction } from "@remix-run/node";
+import type { LinksFunction } from "react-router";
 import {
   Links,
   Meta,
@@ -6,7 +6,7 @@ import {
   Scripts,
   ScrollRestoration,
   useLocation,
-} from "@remix-run/react";
+} from "react-router";
 import { useEffect } from "react";
 import styles from "./app.css?url";
 import wapsellStyles from "./styles/wapsell.css?url";

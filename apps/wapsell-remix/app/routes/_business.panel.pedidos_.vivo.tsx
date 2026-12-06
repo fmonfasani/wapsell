@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator, useRouteLoaderData } from '@remix-run/react';
+import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator, useRouteLoaderData } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { BellRing, Bike, ChefHat, PackageCheck, Truck } from 'lucide-react';
 import { KpiCards, PageHeader } from '~/components/panel/PageParts';

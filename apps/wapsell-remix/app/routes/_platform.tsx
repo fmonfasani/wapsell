@@ -1,5 +1,5 @@
-import { Outlet, isRouteErrorResponse, useRouteError } from '@remix-run/react';
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { Outlet, isRouteErrorResponse, useRouteError } from 'react-router';
+import { json, type LoaderFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { platformRequest } from '~/utils/platform';
 

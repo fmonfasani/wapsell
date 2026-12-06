@@ -3,7 +3,7 @@ import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
+} from 'react-router';
 import {
   Form,
   Link,
@@ -11,7 +11,7 @@ import {
   useLoaderData,
   useNavigation,
   useParams,
-} from '@remix-run/react';
+} from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest } from '~/services/api.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';

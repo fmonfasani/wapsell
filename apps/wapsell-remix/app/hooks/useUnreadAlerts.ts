@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useFetcher, useLocation, useNavigate } from '@remix-run/react';
+import { useFetcher, useLocation, useNavigate } from 'react-router';
 import { isNewer, NO_UNREAD, playChime, titleWithCount, type UnreadSummary } from '~/utils/alerts';
 import type { LiveSource } from './useLiveUpdates';
 

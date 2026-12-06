@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs, type MetaFunction, redirect } from '@remix-run/node';
-import { Link, useLoaderData, useRouteLoaderData } from '@remix-run/react';
+import { json, type LoaderFunctionArgs, type MetaFunction, redirect } from 'react-router';
+import { Link, useLoaderData, useRouteLoaderData } from 'react-router';
 import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { getCurrentUser, requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';

@@ -1,5 +1,5 @@
-import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+import { json, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import { ArrowDownCircle, ArrowUpCircle, Banknote, ListChecks, Wallet } from 'lucide-react';
 import { KpiCards, PageHeader, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';

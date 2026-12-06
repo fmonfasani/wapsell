@@ -5,8 +5,8 @@ import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
-import { Form, Link, useActionData, useNavigation, useParams } from '@remix-run/react';
+} from 'react-router';
+import { Form, Link, useActionData, useNavigation, useParams } from 'react-router';
 import { guardedClientAction, useRetryOnCut } from '~/utils/connection';
 import { CutNotice } from '~/components/auth/CutNotice';
 import { AuthShell } from '~/components/auth/AuthShell';

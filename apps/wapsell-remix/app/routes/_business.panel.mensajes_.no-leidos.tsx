@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { json, type LoaderFunctionArgs } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { apiRequest, settle } from '~/services/api.server';
 import { NO_UNREAD, type UnreadSummary } from '~/utils/alerts';

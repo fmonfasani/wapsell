@@ -4,8 +4,8 @@ import {
   type LinksFunction,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
-import { Form, Link, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+} from 'react-router';
+import { Form, Link, useActionData, useLoaderData, useNavigation } from 'react-router';
 import type { CSSProperties } from 'react';
 import { AlertTriangle, ShoppingBag, Users, Wallet } from 'lucide-react';
 import { requireAuth } from '~/services/auth.server';

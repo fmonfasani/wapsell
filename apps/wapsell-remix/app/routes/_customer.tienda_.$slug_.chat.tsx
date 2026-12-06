@@ -1,5 +1,5 @@
-import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useFetcher, useLoaderData } from '@remix-run/react';
+import { json, redirect, type ActionFunctionArgs, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useFetcher, useLoaderData } from 'react-router';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, Bell, BellRing, Camera, Copy, FileText, ImageIcon, Info, Package, PackageSearch, Pencil, Plus, Reply, SendHorizontal, ShoppingBag } from 'lucide-react';
 import {

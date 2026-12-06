@@ -4,7 +4,7 @@ import {
   unstable_createMemoryUploadHandler,
   unstable_parseMultipartFormData,
   type ActionFunctionArgs,
-} from '@remix-run/node';
+} from 'react-router';
 import { ApiError, apiUpload } from '~/services/api.server';
 import { getStoreCustomer } from '~/services/customer-session.server';
 import { CHAT_UPLOAD_MAX_BYTES } from '~/utils/messaging';

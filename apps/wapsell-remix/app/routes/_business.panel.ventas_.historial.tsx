@@ -1,5 +1,5 @@
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Form, Link, useLoaderData } from '@remix-run/react';
+import { json, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Form, Link, useLoaderData } from 'react-router';
 import { CalendarDays, Eye, Receipt, Search, Users } from 'lucide-react';
 import { PageHeader, Pagination, StatusPill } from '~/components/panel/PageParts';
 import { requireAuth } from '~/services/auth.server';

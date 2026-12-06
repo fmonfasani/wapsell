@@ -1,5 +1,5 @@
-import { json, redirect, type LinksFunction, type LoaderFunctionArgs } from '@remix-run/node';
-import { Outlet, useLoaderData, useParams } from '@remix-run/react';
+import { json, redirect, type LinksFunction, type LoaderFunctionArgs } from 'react-router';
+import { Outlet, useLoaderData, useParams } from 'react-router';
 import panelStyles from '../styles/panel.css?url';
 import { AppShell, type ShellUser } from '~/components/panel/AppShell';
 import { requireAuth, getCurrentUser, sessionDossierState } from '~/services/auth.server';

@@ -4,8 +4,8 @@ import path from "node:path";
 const ignored = new Set(["node_modules", "build", ".cache", ".react-router", "coverage", ".git"]);
 const extensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 const replacements = [
-  ["@remix-run/react", "react-router"],
-  ["@remix-run/node", "react-router"],
+  ["react-router", "react-router"],
+  ["react-router", "react-router"],
 ];
 
 async function visit(directory) {

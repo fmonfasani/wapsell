@@ -4,7 +4,7 @@ import {
   unstable_createMemoryUploadHandler,
   unstable_parseMultipartFormData,
   type ActionFunctionArgs,
-} from '@remix-run/node';
+} from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, apiUpload } from '~/services/api.server';
 import { MAX_PHOTOS, PHOTO_UPLOAD_MAX_BYTES } from '~/utils/catalog';

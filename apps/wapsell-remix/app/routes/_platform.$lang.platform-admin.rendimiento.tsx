@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { json, type LoaderFunctionArgs, type MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useParams, useRevalidator } from '@remix-run/react';
+import { json, type LoaderFunctionArgs, type MetaFunction } from 'react-router';
+import { Link, useLoaderData, useParams, useRevalidator } from 'react-router';
 import { requireAuth } from '~/services/auth.server';
 import { PlatformShell } from '~/components/platform/PlatformShell';
 import { LineChart } from '~/components/platform/LineChart';

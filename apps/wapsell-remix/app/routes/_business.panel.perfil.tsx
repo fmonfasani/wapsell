@@ -3,8 +3,8 @@ import {
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
-} from '@remix-run/node';
-import { Form, useActionData, useLoaderData, useNavigation } from '@remix-run/react';
+} from 'react-router';
+import { Form, useActionData, useLoaderData, useNavigation } from 'react-router';
 import QRCode from 'qrcode';
 import { commitSession, getCurrentUser, getSession, requireAuth } from '~/services/auth.server';
 import { ApiError, apiRequest, settle } from '~/services/api.server';

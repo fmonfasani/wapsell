@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from '@remix-run/node';
+import { json, type LoaderFunctionArgs } from 'react-router';
 import { fetchDeliveryQuote } from '~/services/store.server';
 import { parsePoint } from '~/utils/map';
 
