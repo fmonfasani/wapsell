@@ -1,0 +1,86 @@
+name: One-time Remix to React Router v7 codemod
+
+on:
+  push:
+    branches:
+      - migration/remix-to-react-router-v7-framework-20261206
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rr7-codemod-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: migration/remix-to-react-router-v7-framework-20261206
+          fetch-depth: 0
+
+      - name: Set up Node 22.22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+
+      - name: Run official Remix v2 to React Router v7 codemod
+        working-directory: apps/wapsell-remix
+        run: npx --yes codemod remix/2/react-router/upgrade
+
+      - name: Install migrated dependencies and generate lockfile
+        working-directory: apps/wapsell-remix
+        run: npm install --no-audit --no-fund
+
+      - name: Preserve flat file-route convention and SSR config
+        working-directory: apps/wapsell-remix
+        shell: bash
+        run: |
+          if [ ! -f app/routes.ts ]; then
+            cat > app/routes.ts <<'EOF'
+          import { flatRoutes } from "@react-router/fs-routes";
+          import type { RouteConfig } from "@react-router/dev/routes";
+
+          export default flatRoutes() satisfies RouteConfig;
+          EOF
+          fi
+          if [ ! -f react-router.config.ts ]; then
+            cat > react-router.config.ts <<'EOF'
+          import type { Config } from "@react-router/dev/config";
+
+          export default {
+            ssr: true,
+          } satisfies Config;
+          EOF
+          fi
+          npm install --save-dev @react-router/fs-routes@^7 --no-audit --no-fund
+          node -e "const fs=require('node:fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); if (!p.scripts?.start?.includes('react-router-serve')) throw new Error('Expected React Router production start script after codemod');"
+
+      - name: Update production Docker command
+        working-directory: apps/wapsell-remix
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("Dockerfile")
+          text = p.read_text()
+          old = 'CMD ["node", "node_modules/@remix-run/serve/dist/cli.js", "./build/server/index.js"]'
+          if old in text:
+              text = text.replace(old, 'CMD ["npm", "run", "start"]')
+          p.write_text(text)
+          PY
+
+      - name: Commit generated migration and remove one-time runner
+        shell: bash
+        run: |
+          git rm .github/workflows/rr7-codemod-once.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A apps/wapsell-remix
+          git commit -m "feat(remix): migrate app to React Router v7 Framework Mode"
+          git push origin migration/remix-to-react-router-v7-framework-20261206
