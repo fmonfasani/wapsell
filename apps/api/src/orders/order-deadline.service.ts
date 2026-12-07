@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { OrderNoticeService } from '../customer-notices/order-notice.service';
 import { OrderRefundsService } from '../payments/mercadopago/order-refunds.service';
 import { OrdersService } from './orders.service';
+import { backgroundJobsEnabled } from '../common/background-jobs';
 
 /** OR-B4-055 — what the store and the customer read when nobody accepted the order in time. */
 export const LATE_REJECTION = 'El negocio no lo aceptó a tiempo';
@@ -34,6 +35,7 @@ export class OrderDeadlineService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (!backgroundJobsEnabled()) return;
     this.sweep = setInterval(() => {
       void this.rejectLate().catch((error: unknown) =>
         this.logger.warn(
