@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { plain } from './explorer-search';
+import { backgroundJobsEnabled } from '../common/background-jobs';
 
 const MINUTE_MS = 60_000;
 const KEEP_DAYS = 90;
@@ -32,6 +33,7 @@ export class SearchLogService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly prisma: PrismaService) {}
 
   onModuleInit() {
+    if (!backgroundJobsEnabled()) return;
     this.timer = setInterval(() => void this.flush(), MINUTE_MS);
     this.timer.unref();
   }
@@ -43,6 +45,7 @@ export class SearchLogService implements OnModuleInit, OnModuleDestroy {
 
   /** One search that found products. */
   record(q: string, at = new Date()) {
+    if (!backgroundJobsEnabled()) return;
     const term = termOf(q);
     if (!term) return;
     const key = `${dayOf(at)}|${term}`;
@@ -51,6 +54,7 @@ export class SearchLogService implements OnModuleInit, OnModuleDestroy {
   }
 
   async flush(now = new Date()) {
+    if (!backgroundJobsEnabled()) return;
     const batch = this.pending;
     this.pending = new Map();
     try {

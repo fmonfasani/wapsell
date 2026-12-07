@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrderNoticeService } from '../../customer-notices/order-notice.service';
 import { MercadoPagoAccountService } from './mercadopago-account.service';
+import { backgroundJobsEnabled } from '../../common/background-jobs';
 
 /** Minutes to wait after each failed attempt; after the last one the refund is FALLIDO. */
 export const REFUND_BACKOFF_MINUTES = [1, 5, 15, 60, 180, 720];
@@ -36,6 +37,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (!backgroundJobsEnabled()) return;
     this.sweep = setInterval(() => {
       void this.processDue().catch((error: unknown) =>
         this.logger.warn(
@@ -93,7 +95,7 @@ export class OrderRefundsService implements OnModuleInit, OnModuleDestroy {
       skipDuplicates: true,
     });
     // Try at once; the sweep takes over if Mercado Pago does not answer now.
-    void this.processDue().catch(() => undefined);
+    if (backgroundJobsEnabled()) void this.processDue().catch(() => undefined);
     return created.count;
   }
 

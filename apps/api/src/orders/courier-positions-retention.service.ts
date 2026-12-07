@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { backgroundJobsEnabled } from '../common/background-jobs';
 
 /** Where couriers were is kept this long (OR-B4-054, decided 2026-11-27), then deleted. */
 export const POSITION_RETENTION_DAYS = 30;
@@ -17,6 +18,7 @@ export class CourierPositionsRetentionService implements OnModuleInit, OnModuleD
   constructor(private readonly prisma: PrismaService) {}
 
   onModuleInit() {
+    if (!backgroundJobsEnabled()) return;
     this.sweep = setInterval(() => {
       void this.deleteOld().catch((error: unknown) =>
         this.logger.warn(
