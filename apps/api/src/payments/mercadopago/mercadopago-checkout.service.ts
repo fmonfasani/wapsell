@@ -17,6 +17,7 @@ import { EstadoPago, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MercadoPagoAccountService } from './mercadopago-account.service';
 import { StoreService } from '../../store/store.service';
+import { backgroundJobsEnabled } from '../../common/background-jobs';
 
 /** Order states after the Business confirmed it (OR-B4-032: pay after confirmation). */
 export const PAYABLE_ORDER_STATES = [
@@ -122,6 +123,7 @@ export class MercadoPagoCheckoutService implements OnModuleInit, OnModuleDestroy
 
   /** OR-B4-055: every minute, checkouts left unpaid past their 30 minutes lapse. */
   onModuleInit() {
+    if (!backgroundJobsEnabled()) return;
     this.sweep = setInterval(() => {
       void this.expireUnpaid().catch((error: unknown) =>
         this.logger.warn(
