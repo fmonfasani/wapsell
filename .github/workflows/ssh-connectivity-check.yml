@@ -1,0 +1,90 @@
+name: Production SSH connectivity check
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ssh-check:
+    name: Verify production SSH access (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment:
+      name: production
+    steps:
+      - name: Validate SSH configuration
+        shell: bash
+        env:
+          SSH_KEY: ${{ secrets.HETZNER_SSH_KEY }}
+          SSH_HOST: ${{ secrets.HETZNER_HOST }}
+          SSH_PORT: ${{ secrets.HETZNER_SSH_PORT || '22' }}
+          SSH_USER: ${{ secrets.HETZNER_USER }}
+        run: |
+          set -Eeuo pipefail
+
+          missing=()
+          [[ -n "$SSH_KEY" ]] || missing+=("HETZNER_SSH_KEY")
+          [[ -n "$SSH_HOST" ]] || missing+=("HETZNER_HOST")
+          [[ -n "$SSH_USER" ]] || missing+=("HETZNER_USER")
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::Missing production environment secrets: %s\n' "${missing[*]}"
+            exit 1
+          fi
+
+          [[ "$SSH_PORT" =~ ^[0-9]+$ ]] && (( SSH_PORT >= 1 && SSH_PORT <= 65535 )) || {
+            echo "::error::HETZNER_SSH_PORT must be between 1 and 65535."
+            exit 1
+          }
+
+          install -m 700 -d "$HOME/.ssh"
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+          unset SSH_KEY
+
+          ssh-keygen -y -f "$HOME/.ssh/deploy_key" >/dev/null || {
+            echo "::error::HETZNER_SSH_KEY is not a valid usable private key (it may be malformed or passphrase-protected)."
+            exit 1
+          }
+
+          ssh-keyscan -T 10 -p "$SSH_PORT" -H "$SSH_HOST" > "$HOME/.ssh/known_hosts" 2>/dev/null || {
+            echo "::error::Could not retrieve the SSH host key. Check HETZNER_HOST, HETZNER_SSH_PORT and VPS firewall."
+            exit 1
+          }
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+          echo "SSH configuration and private-key format are valid."
+
+      - name: Verify SSH authentication and identify server
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.HETZNER_HOST }}
+          SSH_PORT: ${{ secrets.HETZNER_SSH_PORT || '22' }}
+          SSH_USER: ${{ secrets.HETZNER_USER }}
+        run: |
+          set -Eeuo pipefail
+          result="$(ssh \
+            -i "$HOME/.ssh/deploy_key" \
+            -p "$SSH_PORT" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            "$SSH_USER@$SSH_HOST" 'hostname && whoami')" || {
+              echo "::error::SSH authentication or remote read-only check failed. Verify the host, user, private key, authorized_keys and firewall."
+              exit 1
+            }
+
+          {
+            echo "## Production SSH connectivity"
+            echo "- SSH authentication: **SUCCESS**"
+            echo "- Remote hostname and user:"
+            echo '  ```text'
+            printf '%s\n' "$result"
+            echo '  ```'
+            echo "- Deployment performed: **NO**"
+            echo "- Remote command: `hostname && whoami` (read-only)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "SSH authentication succeeded. Remote identity:"
+          printf '%s\n' "$result"
