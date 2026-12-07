@@ -28,7 +28,7 @@ jobs:
           [[ -n "$SSH_HOST" ]] || missing+=("HETZNER_HOST")
           [[ -n "$SSH_USER" ]] || missing+=("HETZNER_USER")
           if (( ${#missing[@]} > 0 )); then
-            printf '::error::Missing production environment secrets: %s\\n' "${missing[*]}"
+            printf '::error::Missing production environment secrets: %s\n' "${missing[*]}"
             exit 1
           fi
 
@@ -38,7 +38,7 @@ jobs:
           }
 
           install -m 700 -d "$HOME/.ssh"
-          printf '%s\\n' "$SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$SSH_KEY" > "$HOME/.ssh/deploy_key"
           chmod 600 "$HOME/.ssh/deploy_key"
           unset SSH_KEY
 
@@ -76,14 +76,14 @@ jobs:
           SSH_USER: ${{ secrets.HETZNER_USER }}
         run: |
           set -Eeuo pipefail
-          result="$(ssh \\
-            -i "$HOME/.ssh/deploy_key" \\
-            -p "$SSH_PORT" \\
-            -o BatchMode=yes \\
-            -o IdentitiesOnly=yes \\
-            -o ConnectTimeout=10 \\
-            -o StrictHostKeyChecking=yes \\
-            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \\
+          result="$(ssh \
+            -i "$HOME/.ssh/deploy_key" \
+            -p "$SSH_PORT" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
             "$SSH_USER@$SSH_HOST" 'hostname && whoami')" || {
               echo "::error::SSH authentication or remote read-only check failed. Verify the host, user, private key, authorized_keys and firewall."
               exit 1
@@ -94,10 +94,10 @@ jobs:
             echo "- SSH authentication: **SUCCESS**"
             echo "- Remote hostname and user:"
             echo '  ```text'
-            printf '%s\\n' "$result"
+            printf '%s\n' "$result"
             echo '  ```'
             echo "- Deployment performed: **NO**"
             echo "- Remote command: `hostname && whoami` (read-only)"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "SSH authentication succeeded. Remote identity:"
-          printf '%s\\n' "$result"
+          printf '%s\n' "$result"
